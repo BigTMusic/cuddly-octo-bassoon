@@ -1,0 +1,96 @@
+{
+  "theme": "dark",
+  "archetype": "5 (Jewel & Luxury) modified for Horror / Dark Trap Phonk",
+  "identity": "E1: Anti-AI Designer",
+  "design_philosophy": "Aggressive, shadowy, occult, underground, intense. The dashboard feels like a command center for a dark music producer. We utilize tension, negative space, and emotion. The UI should have a 'Terminal / Retro-Futurism' vibe layered with analog horror elements—deep blacks, stark white/grey typography, and blood red accents. All edges are sharp (no border radius).",
+  "colors": {
+    "background": {
+      "primary": "#050505",
+      "secondary": "#0A0000",
+      "tertiary": "#120000"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B",
+      "accent": "#FF3333"
+    },
+    "accent": {
+      "blood_red": "#8B0000",
+      "bright_red": "#FF0000",
+      "neon_red": "#FF3B30",
+      "border_red": "rgba(139, 0, 0, 0.4)"
+    },
+    "status": {
+      "success": "#FF3B30",
+      "warning": "#FF4500",
+      "error": "#990000"
+    }
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Unbounded, sans-serif",
+      "weights": ["700", "900"],
+      "tracking": "tracking-tighter",
+      "styling": "uppercase, sharp, aggressive"
+    },
+    "body": {
+      "font_family": "JetBrains Mono, monospace",
+      "weights": ["400", "500"],
+      "tracking": "tracking-tight",
+      "styling": "tech, hacker, legible for dense data"
+    },
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl font-black uppercase tracking-tighter text-white",
+      "h2": "text-2xl sm:text-3xl font-bold uppercase tracking-tight text-white",
+      "h3": "text-xl font-bold text-white uppercase",
+      "label": "text-xs font-mono uppercase tracking-[0.2em] text-zinc-400",
+      "body": "text-sm text-zinc-300 font-mono"
+    }
+  },
+  "layout_spacing": {
+    "strategy": "The Control Room (Dashboard) - Grid Mode B",
+    "base_padding": "p-6 sm:p-8",
+    "grid_gap": "gap-4 sm:gap-6",
+    "alignment": "Optical alignment, rigid grid structure, dense but with explicit breathing room in headers",
+    "container_styling": "Sharp edges, border-collapse styles. No soft rounded corners."
+  },
+  "surfaces_and_components": {
+    "cards": "bg-black border border-red-900/40 rounded-none shadow-[0_0_15px_rgba(139,0,0,0.1)] hover:border-red-600/60 hover:shadow-[0_0_20px_rgba(255,0,0,0.15)] transition-all duration-300",
+    "buttons": {
+      "primary": "bg-red-900 hover:bg-red-700 text-white font-mono uppercase tracking-widest rounded-none border border-red-500/50 hover:border-red-400 transition-all shadow-[0_0_10px_rgba(139,0,0,0.4)] hover:shadow-[0_0_20px_rgba(255,0,0,0.6)]",
+      "secondary": "bg-transparent hover:bg-zinc-900 text-zinc-300 font-mono uppercase tracking-widest rounded-none border border-zinc-700 transition-all",
+      "ghost": "bg-transparent hover:bg-red-900/20 text-red-500 font-mono uppercase tracking-widest rounded-none transition-all"
+    },
+    "inputs": "bg-zinc-950 border border-zinc-800 focus:border-red-600 rounded-none text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors",
+    "header": "bg-[#050505]/90 backdrop-blur-xl border-b-2 border-red-900/60 z-50",
+    "tags": "bg-red-950/40 text-red-400 border border-red-900/50 rounded-none px-2 py-1 text-xs font-mono",
+    "modals": "bg-[#050505] border border-red-800 rounded-none shadow-[0_0_30px_rgba(255,0,0,0.15)]"
+  },
+  "motion_interactions": {
+    "hover_states": "Hard cuts or fast transitions (150ms). Red borders light up, deep shadows intensify.",
+    "page_load": "Glitch or hard-fade reveals.",
+    "active_states": "Text turns stark white or bright red, borders become solid bright red."
+  },
+  "key_features_styling": {
+    "seo_generator": "Results must strictly display in monospace, enclosing technical markers in `[ ]` brackets (e.g., `[BASS_BOOST]`, `[PHONK_DRIFT]`). The output area should look like a dark hacker terminal.",
+    "soundcloud_player": "Embed iframe must have a solid border (e.g., `border border-red-900/50`) and sit firmly in the layout without breaking the rigid grid. Perhaps sticky at the bottom or as a fixed control panel widget.",
+    "trending_scraper": "Data visualization (charts) using stark red and black (Recharts/Shadcn). No soft gradients. Sharp lines.",
+    "analytics": "Dense, numeric widgets with large tracking numbers in `Unbounded` font and small monospace overlines."
+  },
+  "assets": {
+    "background_texture": "https://images.unsplash.com/photo-1770217535687-693e1cfb2f8e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHw0fHxkYXJrJTIwc21va2UlMjB0ZXh0dXJlfGVufDB8fHx8MTc3NDYwMjM1OXww&ixlib=rb-4.1.0&q=85",
+    "red_neon_accent": "https://images.pexels.com/photos/5550300/pexels-photo-5550300.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "skull_art": "https://images.unsplash.com/photo-1677948852770-a904e9de9376?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA3MDR8MHwxfHNlYXJjaHwxfHxza3VsbCUyMGFydHxlbnwwfHx8fDE3NzQ2MDIzNjB8MA&ixlib=rb-4.1.0&q=85",
+    "icons": "Use lucide-react with crisp styling, no rounded caps if possible, or stick to standard lucide with 1px stroke for a sharp look."
+  },
+  "instructions_to_main_agent": [
+    "Strictly adhere to the dark trap / horror aesthetic. Do not add soft corners, blue shades, or standard SaaS components.",
+    "Ensure all technical SEO markers are displayed wrapped in `[ ]` brackets. Use JetBrains Mono for these to emphasize the technical aesthetic.",
+    "Use standard Shadcn components but strip away rounded corners (`rounded-none` everywhere). Replace default borders with `border-red-900/40`.",
+    "For the Blood Drip effect, implement it structurally via a bright red top border (e.g. `border-t-4 border-t-red-700`) on cards, giving the illusion of red dripping down from the top edge.",
+    "Integrate the SoundCloud player via iframe embedded properly inside a rigid dashboard card.",
+    "Implement Google Auth button styled aggressively (sharp corners, monochromatic or dark theme with red hover).",
+    "Test IDs are MANDATORY on all interactive elements (buttons, inputs, links, tabs)."
+  ]
+}
