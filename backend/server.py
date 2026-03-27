@@ -33,7 +33,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 # Configure Resend
 resend.api_key = os.environ.get('RESEND_API_KEY', '')
-NOTIFICATION_EMAIL = "LairTyler22@Gmail.com"
+NOTIFICATION_EMAIL = "lairtyler22@gmail.com"
 SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
 
 # MongoDB connection

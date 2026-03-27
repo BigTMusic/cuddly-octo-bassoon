@@ -8,6 +8,11 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 - Analytics dashboard to track performance
 - Hybrid data engine scraping SoundCloud and YouTube for trending tags
 - One-click metadata generator with [square bracket] technical markers
+- **Email notifications for site visits**
+- **Custom PRIMAL ASCENSION background**
+
+## Contact
+- **Notification Email**: lairtyler22@gmail.com (receives visit alerts)
 
 ## User Personas
 1. **Music Producer (Primary)**: Creates beats across multiple genres. Needs optimized SEO for SoundCloud/YouTube.
