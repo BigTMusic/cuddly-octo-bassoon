@@ -2,7 +2,7 @@
 
 ## Original Problem Statement
 Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music producer with:
-- AI-powered SEO generator using Claude for Dark Trap, Phonk, Shadow Rap genres
+- AI-powered SEO generator using Claude for ALL genres (58+ supported)
 - Audio file upload with automatic metadata + BPM/Key detection
 - Google Social Auth for saving presets
 - Analytics dashboard to track performance
@@ -10,7 +10,7 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 - One-click metadata generator with [square bracket] technical markers
 
 ## User Personas
-1. **Music Producer (Primary)**: Creates dark trap, phonk, shadow rap beats. Needs optimized SEO for SoundCloud/YouTube.
+1. **Music Producer (Primary)**: Creates beats across multiple genres. Needs optimized SEO for SoundCloud/YouTube.
 2. **Beat Seller**: Uploads multiple tracks, needs quick metadata generation with professional formatting.
 
 ## Core Requirements (Static)
@@ -25,7 +25,7 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 ### Phase 1 - MVP (March 27, 2026)
 - **Landing Page**: Dark horror aesthetic with BIG T MUSIC branding
 - **Google OAuth**: Emergent-managed authentication
-- **SEO Generator**: Claude-powered AI generation for 3 genres
+- **SEO Generator**: Claude-powered AI generation
 - **Trending Tags**: SoundCloud + YouTube scraper
 - **Presets**: Save/load SEO configurations
 - **Analytics**: Usage tracking dashboard
@@ -40,6 +40,20 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 - **Editable Preview**: Review/edit extracted info before generation
 - **Enhanced SEO**: BPM/Key included in generated metadata
 
+### Phase 3 - 58+ Genres Support (March 27, 2026)
+- **Genre Categories**:
+  - Trap & Hip-Hop (13): Dark Trap, Hard Trap, Melodic Trap, Drill, UK Drill, NY Drill, Plugg, Rage, Memphis Rap, Boom Bap, Lo-Fi Hip Hop, Cloud Rap, Shadow Rap
+  - Phonk (5): Phonk, Drift Phonk, Brazilian Phonk, House Phonk, Opium Phonk
+  - Electronic (15): Wave, Hardwave, Dubstep, Riddim, Future Bass, House, Tech House, Deep House, Techno, Hardstyle, Drum & Bass, Jungle, UK Garage, Jersey Club, Baltimore Club
+  - Ambient & Experimental (7): Ambient, Dark Ambient, Experimental, Industrial, Synthwave, Darksynth, Vaporwave
+  - R&B & Soul (4): R&B, Alternative R&B, Neo Soul, Trapsoul
+  - Caribbean (4): Reggae, Dancehall, Afrobeats, Amapiano
+  - Latin (4): Reggaeton, Latin Trap, Corridos Tumbados, Funk Brasileiro
+  - Other (6): Hyperpop, Pop, Indie, Cinematic, Gaming, General
+- **Genre-Specific AI Prompts**: Each genre has tailored SEO optimization
+- **Dynamic Genre Detection**: Auto-suggests genre based on BPM and energy level
+- **Adaptive SEO**: Unknown genres get dynamic prompt generation
+
 ## Tech Stack
 - **Frontend**: React 19, TailwindCSS, Radix UI, lucide-react
 - **Backend**: FastAPI, Motor (MongoDB async), httpx
@@ -48,9 +62,10 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 - **Audio**: librosa, mutagen, soundfile
 
 ## API Endpoints
+- `GET /api/genres` - Get all 58+ genres by category
 - `POST /api/track/analyze` - Upload & analyze audio file
 - `POST /api/seo/generate` - Generate SEO with optional BPM/Key
-- `POST /api/tags/trending` - Get trending tags
+- `POST /api/tags/trending` - Get trending tags for any genre
 - `POST /api/auth/session` - OAuth session exchange
 - `GET /api/auth/me` - Get current user
 - `POST /api/presets` - Save preset
@@ -59,15 +74,16 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 
 ## Prioritized Backlog
 
-### P0 (Critical)
+### P0 (Critical) - DONE
 - [x] Audio upload with auto-analysis
 - [x] BPM/Key detection
-- [x] Enhanced SEO generation
+- [x] 58+ genres support
+- [x] Genre-specific SEO prompts
 
 ### P1 (High)
 - [ ] Batch upload (multiple tracks)
+- [ ] Custom genre creation
 - [ ] SoundCloud profile stats integration
-- [ ] Export presets to CSV
 
 ### P2 (Medium)
 - [ ] Waveform visualization
@@ -81,6 +97,5 @@ Build a Pro Music SEO Dashboard for "BIG T MUSIC" - a dark trap/phonk music prod
 
 ## Next Tasks
 1. Add drag-and-drop file upload enhancement
-2. Show audio waveform preview after upload
-3. Add energy level indicator (detected from audio)
-4. Implement batch upload for multiple tracks
+2. Implement batch upload for multiple tracks
+3. Add custom genre input field

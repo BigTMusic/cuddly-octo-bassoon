@@ -186,9 +186,11 @@ const LandingPage = () => {
 
           <div className="max-w-3xl mx-auto text-center">
             <p className="text-zinc-400 font-mono text-lg mb-8 leading-relaxed">
-              AI-powered SEO metadata generator for <span className="text-red-500">[DARK_TRAP]</span>, 
-              <span className="text-red-500"> [PHONK]</span>, and 
-              <span className="text-red-500"> [SHADOW_RAP]</span> producers.
+              AI-powered SEO metadata generator for <span className="text-red-500">58+ genres</span> including
+              <span className="text-red-500"> [TRAP]</span>, 
+              <span className="text-red-500"> [PHONK]</span>, 
+              <span className="text-red-500"> [DRILL]</span>, 
+              <span className="text-red-500"> [EDM]</span> and more.
             </p>
 
             <button
@@ -211,7 +213,7 @@ const LandingPage = () => {
               <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest mt-2">[PRODUCERS]</p>
             </div>
             <div className="bg-black border border-red-900/40 p-6 text-center col-span-2 md:col-span-1">
-              <p className="font-['Unbounded'] text-4xl font-black text-red-500">3</p>
+              <p className="font-['Unbounded'] text-4xl font-black text-red-500">58+</p>
               <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest mt-2">[GENRES]</p>
             </div>
           </div>
@@ -642,9 +644,79 @@ const SEOGenerator = () => {
               onChange={(e) => setGenre(e.target.value)}
               className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-3 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
             >
-              <option value="dark_trap">[DARK_TRAP]</option>
-              <option value="phonk">[PHONK]</option>
-              <option value="shadow_rap">[SHADOW_RAP]</option>
+              <optgroup label="🎵 TRAP & HIP-HOP">
+                <option value="dark_trap">Dark Trap</option>
+                <option value="hard_trap">Hard Trap</option>
+                <option value="melodic_trap">Melodic Trap</option>
+                <option value="drill">Drill</option>
+                <option value="uk_drill">UK Drill</option>
+                <option value="ny_drill">NY Drill</option>
+                <option value="plugg">Plugg / Pluggnb</option>
+                <option value="rage">Rage</option>
+                <option value="memphis_rap">Memphis Rap</option>
+                <option value="boom_bap">Boom Bap</option>
+                <option value="lo_fi_hip_hop">Lo-Fi Hip Hop</option>
+                <option value="cloud_rap">Cloud Rap</option>
+                <option value="shadow_rap">Shadow Rap</option>
+              </optgroup>
+              <optgroup label="🔊 PHONK">
+                <option value="phonk">Phonk</option>
+                <option value="drift_phonk">Drift Phonk</option>
+                <option value="brazilian_phonk">Brazilian Phonk</option>
+                <option value="house_phonk">House Phonk</option>
+                <option value="opium_phonk">Opium Phonk</option>
+              </optgroup>
+              <optgroup label="⚡ ELECTRONIC">
+                <option value="wave">Wave</option>
+                <option value="hardwave">Hardwave</option>
+                <option value="dubstep">Dubstep</option>
+                <option value="riddim">Riddim</option>
+                <option value="future_bass">Future Bass</option>
+                <option value="house">House</option>
+                <option value="tech_house">Tech House</option>
+                <option value="deep_house">Deep House</option>
+                <option value="techno">Techno</option>
+                <option value="hardstyle">Hardstyle</option>
+                <option value="drum_and_bass">Drum & Bass</option>
+                <option value="jungle">Jungle</option>
+                <option value="uk_garage">UK Garage</option>
+                <option value="jersey_club">Jersey Club</option>
+              </optgroup>
+              <optgroup label="🌙 AMBIENT & EXPERIMENTAL">
+                <option value="ambient">Ambient</option>
+                <option value="dark_ambient">Dark Ambient</option>
+                <option value="experimental">Experimental</option>
+                <option value="industrial">Industrial</option>
+                <option value="synthwave">Synthwave</option>
+                <option value="darksynth">Darksynth</option>
+                <option value="vaporwave">Vaporwave</option>
+              </optgroup>
+              <optgroup label="💜 R&B & SOUL">
+                <option value="rnb">R&B</option>
+                <option value="alternative_rnb">Alternative R&B</option>
+                <option value="neo_soul">Neo Soul</option>
+                <option value="trapsoul">Trapsoul</option>
+              </optgroup>
+              <optgroup label="🌴 CARIBBEAN">
+                <option value="reggae">Reggae</option>
+                <option value="dancehall">Dancehall</option>
+                <option value="afrobeats">Afrobeats</option>
+                <option value="amapiano">Amapiano</option>
+              </optgroup>
+              <optgroup label="🌎 LATIN">
+                <option value="reggaeton">Reggaeton</option>
+                <option value="latin_trap">Latin Trap</option>
+                <option value="corridos_tumbados">Corridos Tumbados</option>
+                <option value="funk_brasileiro">Funk Brasileiro</option>
+              </optgroup>
+              <optgroup label="🎮 OTHER">
+                <option value="hyperpop">Hyperpop</option>
+                <option value="pop">Pop</option>
+                <option value="indie">Indie</option>
+                <option value="cinematic">Cinematic</option>
+                <option value="gaming">Gaming</option>
+                <option value="general">General</option>
+              </optgroup>
             </select>
           </div>
 
@@ -839,11 +911,60 @@ const TrendingTags = () => {
             data-testid="trending-genre-select"
             value={genre}
             onChange={(e) => setGenre(e.target.value)}
-            className="bg-zinc-950 border border-zinc-800 p-4 text-white font-mono outline-none"
+            className="bg-zinc-950 border border-zinc-800 p-4 text-white font-mono outline-none col-span-2 md:col-span-1"
           >
-            <option value="dark_trap">[DARK_TRAP]</option>
-            <option value="phonk">[PHONK]</option>
-            <option value="shadow_rap">[SHADOW_RAP]</option>
+            <optgroup label="🎵 TRAP & HIP-HOP">
+              <option value="dark_trap">Dark Trap</option>
+              <option value="hard_trap">Hard Trap</option>
+              <option value="melodic_trap">Melodic Trap</option>
+              <option value="drill">Drill</option>
+              <option value="uk_drill">UK Drill</option>
+              <option value="ny_drill">NY Drill</option>
+              <option value="plugg">Plugg</option>
+              <option value="rage">Rage</option>
+              <option value="memphis_rap">Memphis Rap</option>
+              <option value="boom_bap">Boom Bap</option>
+              <option value="lo_fi_hip_hop">Lo-Fi Hip Hop</option>
+              <option value="cloud_rap">Cloud Rap</option>
+              <option value="shadow_rap">Shadow Rap</option>
+            </optgroup>
+            <optgroup label="🔊 PHONK">
+              <option value="phonk">Phonk</option>
+              <option value="drift_phonk">Drift Phonk</option>
+              <option value="brazilian_phonk">Brazilian Phonk</option>
+              <option value="house_phonk">House Phonk</option>
+            </optgroup>
+            <optgroup label="⚡ ELECTRONIC">
+              <option value="dubstep">Dubstep</option>
+              <option value="riddim">Riddim</option>
+              <option value="future_bass">Future Bass</option>
+              <option value="house">House</option>
+              <option value="tech_house">Tech House</option>
+              <option value="techno">Techno</option>
+              <option value="drum_and_bass">Drum & Bass</option>
+              <option value="hardstyle">Hardstyle</option>
+            </optgroup>
+            <optgroup label="🌙 AMBIENT & RETRO">
+              <option value="ambient">Ambient</option>
+              <option value="synthwave">Synthwave</option>
+              <option value="darksynth">Darksynth</option>
+              <option value="vaporwave">Vaporwave</option>
+            </optgroup>
+            <optgroup label="💜 R&B">
+              <option value="rnb">R&B</option>
+              <option value="trapsoul">Trapsoul</option>
+            </optgroup>
+            <optgroup label="🌴 CARIBBEAN & LATIN">
+              <option value="afrobeats">Afrobeats</option>
+              <option value="amapiano">Amapiano</option>
+              <option value="reggaeton">Reggaeton</option>
+              <option value="latin_trap">Latin Trap</option>
+            </optgroup>
+            <optgroup label="🎮 OTHER">
+              <option value="hyperpop">Hyperpop</option>
+              <option value="cinematic">Cinematic</option>
+              <option value="gaming">Gaming</option>
+            </optgroup>
           </select>
 
           <div className="flex items-center gap-4 col-span-2">

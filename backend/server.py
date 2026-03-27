@@ -384,21 +384,8 @@ def analyze_audio(file_path: str) -> Dict[str, Any]:
     return analysis
 
 def suggest_genre(bpm: Optional[int], key: Optional[str], energy: Optional[str]) -> str:
-    """Suggest genre based on audio characteristics"""
-    if bpm is None:
-        return "dark_trap"  # Default
-    
-    # Phonk typically 130-160 BPM with high energy
-    if 125 <= bpm <= 165 and energy == "high":
-        return "phonk"
-    # Dark trap typically 130-150 BPM
-    elif 125 <= bpm <= 155:
-        return "dark_trap"
-    # Shadow rap typically slower, 80-120 BPM
-    elif 75 <= bpm <= 125:
-        return "shadow_rap"
-    else:
-        return "dark_trap"
+    """Suggest genre based on audio characteristics - uses comprehensive genre mapping"""
+    return suggest_genre_from_analysis(bpm, key, energy)
 
 
 @api_router.post("/track/analyze", response_model=TrackAnalysisResponse)
@@ -457,6 +444,7 @@ async def analyze_track(file: UploadFile = File(...)):
 
 
 GENRE_PROMPTS = {
+    # === TRAP & HIP-HOP SUBGENRES ===
     "dark_trap": """[GENRE_CONTEXT: DARK_TRAP]
 You are an SEO expert for Dark Trap music. Focus on:
 - [BASS_BOOST] heavy 808s and sub-bass
@@ -476,8 +464,449 @@ You are an SEO expert for Shadow Rap music. Focus on:
 - [DARK_LYRICAL] introspective, dark themes
 - [MINIMAL_BEAT] stripped-down production
 - [ATMOSPHERE] ethereal, ghostly soundscapes
-- [UNDERGROUND] raw, unpolished authenticity"""
+- [UNDERGROUND] raw, unpolished authenticity""",
+
+    "hard_trap": """[GENRE_CONTEXT: HARD_TRAP]
+You are an SEO expert for Hard Trap music. Focus on:
+- [AGGRESSIVE_808] punchy, distorted bass
+- [HARD_DRUMS] heavy-hitting kicks and snares
+- [ENERGY] high-intensity, mosh pit vibes
+- [FESTIVAL] main stage energy""",
+
+    "melodic_trap": """[GENRE_CONTEXT: MELODIC_TRAP]
+You are an SEO expert for Melodic Trap music. Focus on:
+- [EMOTIONAL] sad, introspective melodies
+- [GUITAR_LOOPS] acoustic and electric guitar samples
+- [VOCAL_CHOPS] pitched vocal samples
+- [VIBES] late night, emotional atmosphere""",
+
+    "drill": """[GENRE_CONTEXT: DRILL]
+You are an SEO expert for Drill music. Focus on:
+- [SLIDE_808] signature sliding bass patterns
+- [UK_DRILL] UK drill influence and patterns
+- [DARK_ENERGY] aggressive, street energy
+- [HI_HAT_ROLLS] rapid hi-hat patterns""",
+
+    "uk_drill": """[GENRE_CONTEXT: UK_DRILL]
+You are an SEO expert for UK Drill music. Focus on:
+- [LONDON_SOUND] authentic UK street sound
+- [SLIDING_BASS] signature 808 slides
+- [DARK_PIANO] minor key piano melodies
+- [GRIME_INFLUENCE] grime and garage roots""",
+
+    "ny_drill": """[GENRE_CONTEXT: NY_DRILL]
+You are an SEO expert for NY Drill music. Focus on:
+- [BRONX_SOUND] New York street energy
+- [SAMPLE_DRILL] sample-based drill beats
+- [AGGRESSIVE] raw, aggressive delivery
+- [BROOKLYN] borough pride and authenticity""",
+
+    "plugg": """[GENRE_CONTEXT: PLUGG]
+You are an SEO expert for Plugg/Pluggnb music. Focus on:
+- [DREAMLIKE] ethereal, dreamy synths
+- [SOFT_808] pillowy, rounded bass
+- [PLUGG_BELLS] signature bell melodies
+- [AESTHETIC] chill, spacey vibes""",
+
+    "rage": """[GENRE_CONTEXT: RAGE]
+You are an SEO expert for Rage Beat music. Focus on:
+- [SYNTH_HEAVY] aggressive synth leads
+- [PLAYBOI_CARTI] WLR-inspired sounds
+- [DISTORTED] heavy distortion and saturation
+- [HYPERPOP] hyperpop influence""",
+
+    "memphis_rap": """[GENRE_CONTEXT: MEMPHIS_RAP]
+You are an SEO expert for Memphis Rap music. Focus on:
+- [THREE_6_MAFIA] classic Memphis influence
+- [HORRORCORE] dark, horror themes
+- [LO_FI] gritty, lo-fi production
+- [CRUNK] crunk energy and bounce""",
+
+    "boom_bap": """[GENRE_CONTEXT: BOOM_BAP]
+You are an SEO expert for Boom Bap music. Focus on:
+- [CLASSIC_HIP_HOP] golden era vibes
+- [SAMPLE_CHOP] soul and jazz samples
+- [DUSTY_DRUMS] vinyl crackle aesthetic
+- [LYRICAL] bars and wordplay focus""",
+
+    "lo_fi_hip_hop": """[GENRE_CONTEXT: LO_FI_HIP_HOP]
+You are an SEO expert for Lo-Fi Hip Hop music. Focus on:
+- [CHILL_BEATS] study and relaxation vibes
+- [VINYL_CRACKLE] warm, nostalgic texture
+- [JAZZ_SAMPLES] smooth jazz influence
+- [ANIME_AESTHETIC] lo-fi girl vibes""",
+
+    "cloud_rap": """[GENRE_CONTEXT: CLOUD_RAP]
+You are an SEO expert for Cloud Rap music. Focus on:
+- [ETHEREAL] spacey, atmospheric production
+- [REVERB_HEAVY] drenched in reverb
+- [YUNG_LEAN] sad boys influence
+- [DREAMY] hazy, druggy atmosphere""",
+
+    # === PHONK SUBGENRES ===
+    "drift_phonk": """[GENRE_CONTEXT: DRIFT_PHONK]
+You are an SEO expert for Drift Phonk music. Focus on:
+- [COWBELL_HEAVY] aggressive cowbell patterns
+- [CAR_CULTURE] drifting, racing aesthetic
+- [BASS_BOOST] extreme sub bass
+- [TIKTOK_VIRAL] viral drift edit sound""",
+
+    "brazilian_phonk": """[GENRE_CONTEXT: BRAZILIAN_PHONK]
+You are an SEO expert for Brazilian Phonk music. Focus on:
+- [FUNK_INFLUENCE] Brazilian funk roots
+- [AGGRESSIVE] high-energy aggression
+- [BAILE_FUNK] favela party vibes
+- [GYMTOK] workout motivation sound""",
+
+    "house_phonk": """[GENRE_CONTEXT: HOUSE_PHONK]
+You are an SEO expert for House Phonk music. Focus on:
+- [FOUR_ON_FLOOR] house kick patterns
+- [PHONK_SAMPLES] Memphis vocal chops
+- [CLUB_READY] dance floor energy
+- [HYBRID] phonk meets house fusion""",
+
+    "opium_phonk": """[GENRE_CONTEXT: OPIUM_PHONK]
+You are an SEO expert for Opium Phonk music. Focus on:
+- [DARK_AMBIENT] ambient, dark atmosphere
+- [SLOW_TEMPO] slower, hypnotic tempo
+- [PSYCHEDELIC] trippy, mind-bending
+- [UNDERGROUND] cult following aesthetic""",
+
+    # === ELECTRONIC & EDM ===
+    "wave": """[GENRE_CONTEXT: WAVE]
+You are an SEO expert for Wave music. Focus on:
+- [EMOTIONAL] melancholic, emotional synths
+- [ATMOSPHERIC] ambient soundscapes
+- [KAREFUL] wave scene pioneers
+- [PURPLE_AESTHETIC] purple and blue visuals""",
+
+    "hardwave": """[GENRE_CONTEXT: HARDWAVE]
+You are an SEO expert for Hardwave music. Focus on:
+- [AGGRESSIVE_WAVE] harder wave sounds
+- [DISTORTED] heavy distortion
+- [DARK_SYNTHS] dark synth leads
+- [UNDERGROUND] niche community""",
+
+    "dubstep": """[GENRE_CONTEXT: DUBSTEP]
+You are an SEO expert for Dubstep music. Focus on:
+- [BASS_DROP] heavy bass drops
+- [WOBBLE] signature wobble bass
+- [SKRILLEX] brostep influence
+- [FESTIVAL] mainstage energy""",
+
+    "riddim": """[GENRE_CONTEXT: RIDDIM]
+You are an SEO expert for Riddim Dubstep music. Focus on:
+- [MINIMAL_DUBSTEP] stripped-down dubstep
+- [TRIPLET_PATTERNS] triplet rhythms
+- [HEADBANG] mosh pit ready
+- [UNDERGROUND_BASS] bass music scene""",
+
+    "future_bass": """[GENRE_CONTEXT: FUTURE_BASS]
+You are an SEO expert for Future Bass music. Focus on:
+- [SUPERSAWS] lush supersaw chords
+- [VOCAL_CHOPS] chopped vocal samples
+- [FLUME] flume-style production
+- [COLORFUL] bright, uplifting energy""",
+
+    "house": """[GENRE_CONTEXT: HOUSE]
+You are an SEO expert for House music. Focus on:
+- [FOUR_ON_FLOOR] classic house kick
+- [GROOVE] infectious groove
+- [CHICAGO] house music roots
+- [CLUB_CULTURE] dance floor vibes""",
+
+    "tech_house": """[GENRE_CONTEXT: TECH_HOUSE]
+You are an SEO expert for Tech House music. Focus on:
+- [MINIMAL] stripped-back production
+- [ROLLING_BASS] rolling basslines
+- [IBIZA] club and festival sound
+- [FISHER] tech house mainstream""",
+
+    "deep_house": """[GENRE_CONTEXT: DEEP_HOUSE]
+You are an SEO expert for Deep House music. Focus on:
+- [SOULFUL] soulful, emotional chords
+- [DEEP_BASS] warm, deep basslines
+- [SUNSET] beach and sunset vibes
+- [MELODIC] melodic progression""",
+
+    "techno": """[GENRE_CONTEXT: TECHNO]
+You are an SEO expert for Techno music. Focus on:
+- [INDUSTRIAL] industrial, mechanical sounds
+- [BERLIN] Berlin warehouse vibes
+- [HYPNOTIC] hypnotic, repetitive patterns
+- [DARK_TECHNO] dark, driving energy""",
+
+    "hardstyle": """[GENRE_CONTEXT: HARDSTYLE]
+You are an SEO expert for Hardstyle music. Focus on:
+- [HARD_KICK] signature hardstyle kick
+- [EUPHORIC] euphoric melodies
+- [DEFQON] festival anthem sound
+- [150_BPM] high energy tempo""",
+
+    "drum_and_bass": """[GENRE_CONTEXT: DRUM_AND_BASS]
+You are an SEO expert for Drum and Bass music. Focus on:
+- [BREAKBEATS] fast breakbeat patterns
+- [ROLLING] rolling basslines
+- [JUNGLE] jungle and rave roots
+- [174_BPM] high tempo energy""",
+
+    "jungle": """[GENRE_CONTEXT: JUNGLE]
+You are an SEO expert for Jungle music. Focus on:
+- [AMEN_BREAK] chopped breaks
+- [RAGGA] reggae and dancehall influence
+- [90S_RAVE] classic rave sound
+- [BREAKCORE] breakbeat intensity""",
+
+    "uk_garage": """[GENRE_CONTEXT: UK_GARAGE]
+You are an SEO expert for UK Garage music. Focus on:
+- [2_STEP] signature 2-step rhythm
+- [SKIPPY] skippy drum patterns
+- [VOCAL_GARAGE] garage vocal chops
+- [LONDON] UK club culture""",
+
+    "jersey_club": """[GENRE_CONTEXT: JERSEY_CLUB]
+You are an SEO expert for Jersey Club music. Focus on:
+- [BED_SQUEAK] signature bed squeak sample
+- [FAST_TEMPO] 130-140 BPM energy
+- [NEWARK] New Jersey scene
+- [TWERK] dance floor bounce""",
+
+    "baltimore_club": """[GENRE_CONTEXT: BALTIMORE_CLUB]
+You are an SEO expert for Baltimore Club music. Focus on:
+- [BREAKBEAT] fast breakbeats
+- [CALL_RESPONSE] call and response vocals
+- [BOUNCE] high energy bounce
+- [DMV] DMV regional sound""",
+
+    # === AMBIENT & EXPERIMENTAL ===
+    "ambient": """[GENRE_CONTEXT: AMBIENT]
+You are an SEO expert for Ambient music. Focus on:
+- [ATMOSPHERIC] expansive soundscapes
+- [MEDITATION] relaxation and focus
+- [TEXTURE] rich sonic textures
+- [BRIAN_ENO] ambient music pioneer""",
+
+    "dark_ambient": """[GENRE_CONTEXT: DARK_AMBIENT]
+You are an SEO expert for Dark Ambient music. Focus on:
+- [HORROR] horror soundtrack vibes
+- [DRONE] droning, ominous tones
+- [CINEMATIC] film score quality
+- [UNSETTLING] eerie atmosphere""",
+
+    "experimental": """[GENRE_CONTEXT: EXPERIMENTAL]
+You are an SEO expert for Experimental music. Focus on:
+- [AVANT_GARDE] boundary-pushing sounds
+- [GLITCH] glitch and noise elements
+- [UNCONVENTIONAL] unique sound design
+- [ART_MUSIC] artistic expression""",
+
+    "industrial": """[GENRE_CONTEXT: INDUSTRIAL]
+You are an SEO expert for Industrial music. Focus on:
+- [MECHANICAL] harsh, mechanical sounds
+- [NINE_INCH_NAILS] industrial rock influence
+- [DISTORTED] heavy distortion
+- [AGGRESSIVE] aggressive, confrontational""",
+
+    "synthwave": """[GENRE_CONTEXT: SYNTHWAVE]
+You are an SEO expert for Synthwave music. Focus on:
+- [RETRO] 80s nostalgia aesthetic
+- [NEON] neon-lit visuals
+- [OUTRUN] outrun game aesthetic
+- [ANALOG_SYNTH] vintage synth sounds""",
+
+    "darksynth": """[GENRE_CONTEXT: DARKSYNTH]
+You are an SEO expert for Darksynth music. Focus on:
+- [HORROR_SYNTH] horror movie influence
+- [AGGRESSIVE_RETRO] aggressive 80s sound
+- [PERTURBATOR] darksynth pioneers
+- [CYBERPUNK] dystopian themes""",
+
+    "vaporwave": """[GENRE_CONTEXT: VAPORWAVE]
+You are an SEO expert for Vaporwave music. Focus on:
+- [AESTHETIC] A E S T H E T I C vibes
+- [SLOWED_REVERB] slowed and reverbed samples
+- [MALL_SOFT] mallsoft influence
+- [INTERNET_ART] internet art movement""",
+
+    # === R&B & SOUL ===
+    "rnb": """[GENRE_CONTEXT: RNB]
+You are an SEO expert for R&B music. Focus on:
+- [SMOOTH] silky smooth production
+- [VOCAL_FOCUSED] singer spotlight
+- [ROMANTIC] love and relationships
+- [GROOVE] infectious rhythm""",
+
+    "alternative_rnb": """[GENRE_CONTEXT: ALTERNATIVE_RNB]
+You are an SEO expert for Alternative R&B music. Focus on:
+- [EXPERIMENTAL] genre-bending production
+- [THE_WEEKND] dark R&B influence
+- [FRANK_OCEAN] artistic expression
+- [MOODY] atmospheric, moody vibes""",
+
+    "neo_soul": """[GENRE_CONTEXT: NEO_SOUL]
+You are an SEO expert for Neo Soul music. Focus on:
+- [ORGANIC] live instrument feel
+- [ERYKAH_BADU] neo soul legends
+- [CONSCIOUS] conscious, spiritual themes
+- [JAZZY] jazz-influenced chords""",
+
+    "trapsoul": """[GENRE_CONTEXT: TRAPSOUL]
+You are an SEO expert for Trapsoul music. Focus on:
+- [BRYSON_TILLER] trapsoul originator
+- [TRAP_MEETS_RNB] trap drums with R&B melodies
+- [LATE_NIGHT] late night vibes
+- [EMOTIONAL] emotional vulnerability""",
+
+    # === REGGAE & CARIBBEAN ===
+    "reggae": """[GENRE_CONTEXT: REGGAE]
+You are an SEO expert for Reggae music. Focus on:
+- [ONE_DROP] signature one drop rhythm
+- [JAMAICA] Jamaican roots
+- [POSITIVE_VIBES] positive messages
+- [BOB_MARLEY] reggae legends""",
+
+    "dancehall": """[GENRE_CONTEXT: DANCEHALL]
+You are an SEO expert for Dancehall music. Focus on:
+- [BASHMENT] party energy
+- [CARIBBEAN] Caribbean flavor
+- [RIDDIM_TRACK] riddim-based production
+- [WINE_UP] dance floor ready""",
+
+    "afrobeats": """[GENRE_CONTEXT: AFROBEATS]
+You are an SEO expert for Afrobeats music. Focus on:
+- [AFRICAN] West African rhythms
+- [BURNA_BOY] Afrobeats stars
+- [PERCUSSION] complex percussion patterns
+- [GLOBAL] worldwide appeal""",
+
+    "amapiano": """[GENRE_CONTEXT: AMAPIANO]
+You are an SEO expert for Amapiano music. Focus on:
+- [SOUTH_AFRICAN] South African house
+- [LOG_DRUM] signature log drum bass
+- [SHAKER] shaker percussion
+- [PIANO_STABS] piano chord stabs""",
+
+    # === LATIN & REGIONAL ===
+    "reggaeton": """[GENRE_CONTEXT: REGGAETON]
+You are an SEO expert for Reggaeton music. Focus on:
+- [DEMBOW] signature dembow rhythm
+- [LATIN] Latin urban sound
+- [PERREO] dance floor energy
+- [BAD_BUNNY] reggaeton stars""",
+
+    "latin_trap": """[GENRE_CONTEXT: LATIN_TRAP]
+You are an SEO expert for Latin Trap music. Focus on:
+- [SPANISH_BARS] Spanish language rap
+- [TRAP_LATINO] Latin trap scene
+- [ANUEL_AA] Latin trap pioneers
+- [URBAN_LATINO] urban Latin culture""",
+
+    "corridos_tumbados": """[GENRE_CONTEXT: CORRIDOS_TUMBADOS]
+You are an SEO expert for Corridos Tumbados music. Focus on:
+- [MEXICAN] modern Mexican regional
+- [TRAP_CORRIDO] trap meets corrido
+- [NATANAEL_CANO] corridos tumbados pioneer
+- [SIERREÑO] regional Mexican roots""",
+
+    "funk_brasileiro": """[GENRE_CONTEXT: FUNK_BRASILEIRO]
+You are an SEO expert for Brazilian Funk music. Focus on:
+- [BAILE_FUNK] favela party sound
+- [BRAZILIAN] Rio de Janeiro scene
+- [ANITTA] funk carioca stars
+- [TAMBORZÃO] signature drum pattern""",
+
+    # === POP & CROSSOVER ===
+    "hyperpop": """[GENRE_CONTEXT: HYPERPOP]
+You are an SEO expert for Hyperpop music. Focus on:
+- [GLITCHY] glitchy, maximalist production
+- [100_GECS] hyperpop pioneers
+- [DISTORTED_VOCALS] pitch-shifted vocals
+- [CHAOTIC] chaotic, overwhelming energy""",
+
+    "pop": """[GENRE_CONTEXT: POP]
+You are an SEO expert for Pop music. Focus on:
+- [MAINSTREAM] radio-ready sound
+- [CATCHY] catchy hooks and melodies
+- [COMMERCIAL] commercial appeal
+- [STREAMING] playlist-friendly""",
+
+    "indie": """[GENRE_CONTEXT: INDIE]
+You are an SEO expert for Indie music. Focus on:
+- [INDEPENDENT] independent artist vibes
+- [AUTHENTIC] authentic expression
+- [BEDROOM_PRODUCER] DIY aesthetic
+- [ALTERNATIVE] alternative sound""",
+
+    "cinematic": """[GENRE_CONTEXT: CINEMATIC]
+You are an SEO expert for Cinematic music. Focus on:
+- [FILM_SCORE] movie soundtrack quality
+- [ORCHESTRAL] orchestral elements
+- [EPIC] epic, dramatic builds
+- [TRAILER_MUSIC] trailer-worthy impact""",
+
+    "gaming": """[GENRE_CONTEXT: GAMING]
+You are an SEO expert for Gaming music. Focus on:
+- [VIDEO_GAME] gaming soundtrack vibes
+- [STREAM_MUSIC] Twitch streamer friendly
+- [ESPORTS] competitive gaming energy
+- [8_BIT] chiptune influence""",
+
+    # === DEFAULT/GENERAL ===
+    "general": """[GENRE_CONTEXT: GENERAL]
+You are an SEO expert for music production. Focus on:
+- [VERSATILE] broad appeal production
+- [QUALITY] professional sound quality
+- [TRENDING] current music trends
+- [PRODUCER] producer/beatmaker focus"""
 }
+
+# Genre detection mapping based on audio characteristics
+GENRE_BPM_RANGES = {
+    # Slow (60-90 BPM)
+    (60, 90): ["lo_fi_hip_hop", "ambient", "rnb", "neo_soul", "trapsoul", "cloud_rap"],
+    # Mid-slow (90-110 BPM)
+    (90, 110): ["boom_bap", "reggae", "vaporwave", "alternative_rnb"],
+    # Mid (110-130 BPM)
+    (110, 130): ["afrobeats", "amapiano", "dancehall", "reggaeton", "latin_trap", "funk_brasileiro", "jersey_club"],
+    # Mid-fast (130-145 BPM)
+    (130, 145): ["phonk", "drift_phonk", "house", "tech_house", "deep_house", "uk_garage", "dark_trap", "drill", "uk_drill", "ny_drill"],
+    # Fast (145-160 BPM)
+    (145, 160): ["hard_trap", "rage", "dubstep", "riddim", "brazilian_phonk", "hardstyle"],
+    # Very fast (160-180 BPM)
+    (160, 180): ["drum_and_bass", "jungle", "techno"],
+}
+
+
+def suggest_genre_from_analysis(bpm: Optional[int], key: Optional[str], energy: Optional[str]) -> str:
+    """Suggest genre based on comprehensive audio characteristics"""
+    if bpm is None:
+        return "dark_trap"  # Default
+    
+    # Find matching BPM range
+    candidates = []
+    for (min_bpm, max_bpm), genres in GENRE_BPM_RANGES.items():
+        if min_bpm <= bpm <= max_bpm:
+            candidates.extend(genres)
+    
+    if not candidates:
+        return "general"
+    
+    # Refine based on energy level
+    if energy == "high":
+        high_energy_genres = ["phonk", "drift_phonk", "hard_trap", "rage", "dubstep", "riddim", 
+                             "brazilian_phonk", "hardstyle", "drum_and_bass", "drill", "uk_drill"]
+        matches = [g for g in candidates if g in high_energy_genres]
+        if matches:
+            return matches[0]
+    elif energy == "low":
+        low_energy_genres = ["lo_fi_hip_hop", "ambient", "cloud_rap", "rnb", "trapsoul", 
+                            "neo_soul", "vaporwave", "deep_house"]
+        matches = [g for g in candidates if g in low_energy_genres]
+        if matches:
+            return matches[0]
+    
+    # Return first candidate as default
+    return candidates[0] if candidates else "dark_trap"
 
 
 @api_router.post("/seo/generate")
@@ -485,7 +914,18 @@ async def generate_seo(request_data: SEOGenerateRequest, request: Request):
     """Generate SEO metadata using Claude AI"""
     from emergentintegrations.llm.chat import LlmChat, UserMessage
     
-    genre_context = GENRE_PROMPTS.get(request_data.genre, GENRE_PROMPTS["dark_trap"])
+    # Get genre-specific context, or create dynamic one for unknown genres
+    if request_data.genre in GENRE_PROMPTS:
+        genre_context = GENRE_PROMPTS[request_data.genre]
+    else:
+        # Dynamic genre context for any genre not in our list
+        genre_name = request_data.genre.replace('_', ' ').title()
+        genre_context = f"""[GENRE_CONTEXT: {request_data.genre.upper()}]
+You are an SEO expert for {genre_name} music. Focus on:
+- [AUTHENTIC] authentic {genre_name} sound and culture
+- [TRENDING] current trends in {genre_name}
+- [COMMUNITY] {genre_name} community and scene
+- [PRODUCTION] genre-specific production techniques"""
     
     # Build track details section with all available info
     track_details = f"[TRACK_TITLE]: {request_data.track_title}\n[GENRE]: {request_data.genre.replace('_', ' ').title()}"
@@ -608,14 +1048,158 @@ async def scrape_soundcloud_tags(genre: str) -> List[str]:
 
 async def scrape_youtube_tags(genre: str) -> List[str]:
     """Get trending YouTube music tags for genre"""
-    # YouTube API would require credentials, so we use known trending tags
+    # Comprehensive YouTube tags by genre category
     youtube_tags = {
+        # Trap & Hip-Hop
         "dark_trap": ["#TypeBeat", "#FreeForProfit", "#DarkBeat", "#TrapBeat2026", "#ProducerLife", "#BeatMaker", "#StudioVibes"],
-        "phonk": ["#PhonkTypebeat", "#DriftEdit", "#CarEdit", "#PhonkMusic2026", "#MemphisRap", "#HousephonK", "#BrazilianPhonk"],
-        "shadow_rap": ["#UndergroundTypebeat", "#DarkRap", "#CloudRap", "#ExperimentalRap", "#LoFiBeat", "#ChillBeat"]
+        "phonk": ["#PhonkTypebeat", "#DriftEdit", "#CarEdit", "#PhonkMusic2026", "#MemphisRap", "#HousePhonk", "#BrazilianPhonk"],
+        "shadow_rap": ["#UndergroundTypebeat", "#DarkRap", "#CloudRap", "#ExperimentalRap", "#LoFiBeat", "#ChillBeat"],
+        "hard_trap": ["#HardTrap", "#AggressiveBeat", "#FestivalTrap", "#EDMTrap", "#BangerBeat"],
+        "melodic_trap": ["#MelodicTrap", "#SadBeat", "#EmotionalBeat", "#GuitarBeat", "#VocalChops"],
+        "drill": ["#DrillBeat", "#DrillTypebeat", "#UKDrill", "#NYDrill", "#ChicagoDrill"],
+        "uk_drill": ["#UKDrillBeat", "#LondonDrill", "#UKRap", "#GrimeBeat"],
+        "ny_drill": ["#NYDrillBeat", "#BronxDrill", "#BrooklynDrill", "#NYRap"],
+        "plugg": ["#PluggBeat", "#Pluggnb", "#DreamyBeat", "#PluggTypebeat"],
+        "rage": ["#RageBeat", "#PlayboiCarti", "#WLR", "#RageTypebeat"],
+        "memphis_rap": ["#MemphisRap", "#Three6Mafia", "#Horrorcore", "#MemphisBeat"],
+        "boom_bap": ["#BoomBap", "#ClassicHipHop", "#90sRap", "#GoldenEra", "#SampleBased"],
+        "lo_fi_hip_hop": ["#LoFi", "#ChillBeats", "#StudyMusic", "#LoFiHipHop", "#RelaxingBeats"],
+        "cloud_rap": ["#CloudRap", "#SadBoys", "#YungLean", "#Ethereal"],
+        # Phonk variants
+        "drift_phonk": ["#DriftPhonk", "#Cowbell", "#CarDrift", "#TikTokPhonk", "#GymMusic"],
+        "brazilian_phonk": ["#BrazilianPhonk", "#Funk", "#GymTok", "#Aggressive", "#WorkoutMusic"],
+        "house_phonk": ["#HousePhonk", "#ClubPhonk", "#DancePhonk"],
+        "opium_phonk": ["#OpiumPhonk", "#DarkPhonk", "#Psychedelic"],
+        # Electronic
+        "wave": ["#Wave", "#WaveMusic", "#Emotional", "#Purple"],
+        "hardwave": ["#Hardwave", "#DarkWave", "#AggressiveWave"],
+        "dubstep": ["#Dubstep", "#BassDrop", "#Wobble", "#BassMusic", "#EDM"],
+        "riddim": ["#Riddim", "#RiddimDubstep", "#Headbang", "#BassMusic"],
+        "future_bass": ["#FutureBass", "#Flume", "#MelodicBass", "#EDM"],
+        "house": ["#House", "#HouseMusic", "#DeepHouse", "#TechHouse"],
+        "tech_house": ["#TechHouse", "#Ibiza", "#ClubMusic", "#Fisher"],
+        "deep_house": ["#DeepHouse", "#Soulful", "#SunsetVibes", "#ChillHouse"],
+        "techno": ["#Techno", "#BerlinTechno", "#DarkTechno", "#Warehouse"],
+        "hardstyle": ["#Hardstyle", "#Defqon", "#HardDance", "#150BPM"],
+        "drum_and_bass": ["#DrumAndBass", "#DnB", "#Jungle", "#LiquidDnB"],
+        "jungle": ["#Jungle", "#AmenBreak", "#Breakbeat", "#90sRave"],
+        "uk_garage": ["#UKGarage", "#2Step", "#Garage", "#UKG"],
+        "jersey_club": ["#JerseyClub", "#BedSqueak", "#Bounce", "#ClubMusic"],
+        # Ambient & Experimental
+        "ambient": ["#Ambient", "#Atmospheric", "#Meditation", "#Relaxing"],
+        "dark_ambient": ["#DarkAmbient", "#Horror", "#Cinematic", "#Drone"],
+        "experimental": ["#Experimental", "#AvantGarde", "#Glitch", "#ArtMusic"],
+        "industrial": ["#Industrial", "#Mechanical", "#NIN", "#Harsh"],
+        "synthwave": ["#Synthwave", "#Retro", "#80s", "#Outrun", "#Neon"],
+        "darksynth": ["#Darksynth", "#HorrorSynth", "#Cyberpunk", "#Perturbator"],
+        "vaporwave": ["#Vaporwave", "#Aesthetic", "#Mallsoft", "#SlowedReverb"],
+        # R&B & Soul
+        "rnb": ["#RnB", "#RnBBeat", "#SmoothRnB", "#RnBTypebeat"],
+        "alternative_rnb": ["#AlternativeRnB", "#TheWeeknd", "#DarkRnB", "#Moody"],
+        "neo_soul": ["#NeoSoul", "#Soulful", "#Jazzy", "#Conscious"],
+        "trapsoul": ["#Trapsoul", "#BrysonTiller", "#LateNight", "#Emotional"],
+        # Caribbean & Reggae
+        "reggae": ["#Reggae", "#Jamaica", "#OneDrop", "#Roots"],
+        "dancehall": ["#Dancehall", "#Caribbean", "#Bashment", "#Riddim"],
+        "afrobeats": ["#Afrobeats", "#African", "#BurnaBoy", "#Afro"],
+        "amapiano": ["#Amapiano", "#SouthAfrican", "#LogDrum", "#Piano"],
+        # Latin
+        "reggaeton": ["#Reggaeton", "#Dembow", "#Latin", "#Perreo", "#BadBunny"],
+        "latin_trap": ["#LatinTrap", "#TrapLatino", "#Spanish", "#UrbanLatino"],
+        "corridos_tumbados": ["#CorridosTumbados", "#Mexican", "#Regional", "#NatanaelCano"],
+        "funk_brasileiro": ["#FunkBrasileiro", "#Baile", "#FunkCarioca", "#Brazilian"],
+        # Pop & Other
+        "hyperpop": ["#Hyperpop", "#100Gecs", "#Glitchy", "#PC Music"],
+        "pop": ["#Pop", "#PopBeat", "#Mainstream", "#Radio"],
+        "indie": ["#Indie", "#Independent", "#Bedroom", "#Alternative"],
+        "cinematic": ["#Cinematic", "#FilmScore", "#Epic", "#TrailerMusic", "#Orchestral"],
+        "gaming": ["#Gaming", "#VideoGame", "#Twitch", "#Esports", "#8Bit"],
     }
     
-    return youtube_tags.get(genre, youtube_tags["dark_trap"])
+    return youtube_tags.get(genre, ["#TypeBeat", "#BeatMaker", "#Producer", "#Music2026", "#NewMusic"])
+
+
+# Get all available genres
+@api_router.get("/genres")
+async def get_all_genres():
+    """Get all available genres organized by category"""
+    genres = {
+        "trap_hiphop": [
+            {"id": "dark_trap", "name": "Dark Trap"},
+            {"id": "hard_trap", "name": "Hard Trap"},
+            {"id": "melodic_trap", "name": "Melodic Trap"},
+            {"id": "drill", "name": "Drill"},
+            {"id": "uk_drill", "name": "UK Drill"},
+            {"id": "ny_drill", "name": "NY Drill"},
+            {"id": "plugg", "name": "Plugg / Pluggnb"},
+            {"id": "rage", "name": "Rage"},
+            {"id": "memphis_rap", "name": "Memphis Rap"},
+            {"id": "boom_bap", "name": "Boom Bap"},
+            {"id": "lo_fi_hip_hop", "name": "Lo-Fi Hip Hop"},
+            {"id": "cloud_rap", "name": "Cloud Rap"},
+            {"id": "shadow_rap", "name": "Shadow Rap"},
+        ],
+        "phonk": [
+            {"id": "phonk", "name": "Phonk"},
+            {"id": "drift_phonk", "name": "Drift Phonk"},
+            {"id": "brazilian_phonk", "name": "Brazilian Phonk"},
+            {"id": "house_phonk", "name": "House Phonk"},
+            {"id": "opium_phonk", "name": "Opium Phonk"},
+        ],
+        "electronic": [
+            {"id": "wave", "name": "Wave"},
+            {"id": "hardwave", "name": "Hardwave"},
+            {"id": "dubstep", "name": "Dubstep"},
+            {"id": "riddim", "name": "Riddim"},
+            {"id": "future_bass", "name": "Future Bass"},
+            {"id": "house", "name": "House"},
+            {"id": "tech_house", "name": "Tech House"},
+            {"id": "deep_house", "name": "Deep House"},
+            {"id": "techno", "name": "Techno"},
+            {"id": "hardstyle", "name": "Hardstyle"},
+            {"id": "drum_and_bass", "name": "Drum & Bass"},
+            {"id": "jungle", "name": "Jungle"},
+            {"id": "uk_garage", "name": "UK Garage"},
+            {"id": "jersey_club", "name": "Jersey Club"},
+            {"id": "baltimore_club", "name": "Baltimore Club"},
+        ],
+        "ambient_experimental": [
+            {"id": "ambient", "name": "Ambient"},
+            {"id": "dark_ambient", "name": "Dark Ambient"},
+            {"id": "experimental", "name": "Experimental"},
+            {"id": "industrial", "name": "Industrial"},
+            {"id": "synthwave", "name": "Synthwave"},
+            {"id": "darksynth", "name": "Darksynth"},
+            {"id": "vaporwave", "name": "Vaporwave"},
+        ],
+        "rnb_soul": [
+            {"id": "rnb", "name": "R&B"},
+            {"id": "alternative_rnb", "name": "Alternative R&B"},
+            {"id": "neo_soul", "name": "Neo Soul"},
+            {"id": "trapsoul", "name": "Trapsoul"},
+        ],
+        "caribbean": [
+            {"id": "reggae", "name": "Reggae"},
+            {"id": "dancehall", "name": "Dancehall"},
+            {"id": "afrobeats", "name": "Afrobeats"},
+            {"id": "amapiano", "name": "Amapiano"},
+        ],
+        "latin": [
+            {"id": "reggaeton", "name": "Reggaeton"},
+            {"id": "latin_trap", "name": "Latin Trap"},
+            {"id": "corridos_tumbados", "name": "Corridos Tumbados"},
+            {"id": "funk_brasileiro", "name": "Funk Brasileiro"},
+        ],
+        "other": [
+            {"id": "hyperpop", "name": "Hyperpop"},
+            {"id": "pop", "name": "Pop"},
+            {"id": "indie", "name": "Indie"},
+            {"id": "cinematic", "name": "Cinematic"},
+            {"id": "gaming", "name": "Gaming"},
+            {"id": "general", "name": "General"},
+        ]
+    }
+    return genres
 
 
 @api_router.post("/tags/trending")
