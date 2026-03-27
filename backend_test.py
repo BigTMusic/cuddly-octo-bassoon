@@ -89,6 +89,44 @@ class BIGTMusicAPITester:
             200
         )
 
+    def test_track_analyze(self):
+        """Test track analysis endpoint with file upload"""
+        print("🎵 Testing track analysis with file upload...")
+        
+        # Create a minimal test audio file (we'll simulate this)
+        # In a real scenario, we'd upload an actual audio file
+        # For testing, we'll test the endpoint structure and error handling
+        
+        # Test with no file (should fail)
+        try:
+            url = f"{self.api_url}/track/analyze"
+            response = requests.post(url, timeout=30)
+            
+            if response.status_code == 422:  # FastAPI validation error for missing file
+                print("✅ Track analyze endpoint correctly rejects requests without file")
+                self.tests_run += 1
+                self.tests_passed += 1
+                return True
+            else:
+                print(f"❌ Expected 422 for missing file, got {response.status_code}")
+                self.tests_run += 1
+                self.failed_tests.append({
+                    'name': 'Track Analyze - No File',
+                    'expected': 422,
+                    'actual': response.status_code,
+                    'response': response.text[:300]
+                })
+                return False
+                
+        except Exception as e:
+            print(f"❌ Track analyze test failed: {e}")
+            self.tests_run += 1
+            self.failed_tests.append({
+                'name': 'Track Analyze - No File',
+                'error': str(e)
+            })
+            return False
+
     def test_seo_generation(self):
         """Test SEO generation with Claude AI"""
         test_data = {
@@ -98,7 +136,7 @@ class BIGTMusicAPITester:
         
         print("⏳ SEO Generation may take 10-15 seconds due to AI processing...")
         success, response = self.run_test(
-            "SEO Generation",
+            "SEO Generation (Basic)",
             "POST",
             "seo/generate",
             200,
@@ -121,7 +159,39 @@ class BIGTMusicAPITester:
             print(f"   Generated title: {response.get('title', '')[:50]}...")
             print(f"   Tags count: {len(response.get('tags', []))}")
         
-        return success
+        # Test SEO generation with BPM and Key parameters (new feature)
+        enhanced_test_data = {
+            "track_title": "Midnight Phonk Drive",
+            "genre": "phonk",
+            "bpm": 140,
+            "key": "F Minor",
+            "artist": "Big T"
+        }
+        
+        print("⏳ Testing enhanced SEO generation with BPM/Key...")
+        success2, response2 = self.run_test(
+            "SEO Generation (Enhanced with BPM/Key)",
+            "POST",
+            "seo/generate",
+            200,
+            data=enhanced_test_data
+        )
+        
+        if success2 and response2:
+            # Check if BPM and Key are mentioned in the generated content
+            title = response2.get('title', '').lower()
+            description = response2.get('description', '').lower()
+            tags = ' '.join(response2.get('tags', [])).lower()
+            
+            bpm_mentioned = '140' in title or '140' in description or '140bpm' in tags
+            key_mentioned = 'f minor' in title or 'f minor' in description or 'minor' in tags
+            
+            if bpm_mentioned or key_mentioned:
+                print(f"✅ Enhanced SEO includes BPM/Key information")
+            else:
+                print(f"⚠️  BPM/Key not clearly mentioned in generated content")
+        
+        return success and success2
 
     def test_trending_tags(self):
         """Test trending tags scraper"""
@@ -352,6 +422,12 @@ print('Test data cleaned up');
         
         self.test_seo_generation()
         self.test_trending_tags()
+        
+        # Test new audio analysis endpoint
+        print("\n🎵 TESTING AUDIO ANALYSIS ENDPOINTS")
+        print("-" * 30)
+        
+        self.test_track_analyze()
         
         # Create test session for protected endpoints
         print("\n🔐 TESTING PROTECTED ENDPOINTS")

@@ -5,7 +5,7 @@ import axios from "axios";
 import { 
   Wand2, Music, Youtube, Play, Pause, SkipForward, SkipBack, 
   Volume2, LogOut, User, Save, Trash2, TrendingUp, Hash,
-  BarChart3, Loader2, Copy, Check, ExternalLink
+  BarChart3, Loader2, Copy, Check, ExternalLink, Upload
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
 
@@ -364,12 +364,68 @@ const Dashboard = () => {
 // ========== SEO GENERATOR ==========
 const SEOGenerator = () => {
   const [trackTitle, setTrackTitle] = useState('');
+  const [artist, setArtist] = useState('');
   const [genre, setGenre] = useState('dark_trap');
+  const [bpm, setBpm] = useState('');
+  const [musicalKey, setMusicalKey] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [seoData, setSeoData] = useState(null);
   const [copied, setCopied] = useState({ title: false, description: false, tags: false });
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [presetName, setPresetName] = useState('');
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [analysisComplete, setAnalysisComplete] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Validate file type
+    const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg'];
+    const allowedExtensions = ['.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg'];
+    const fileExt = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
+    
+    if (!allowedTypes.includes(file.type) && !allowedExtensions.includes(fileExt)) {
+      toast.error('[UNSUPPORTED_FORMAT] Use MP3, WAV, FLAC, or M4A');
+      return;
+    }
+
+    setUploadedFile(file);
+    setIsAnalyzing(true);
+    setAnalysisComplete(false);
+    setSeoData(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await axios.post(`${API}/track/analyze`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      const analysis = response.data;
+      
+      // Populate form with extracted data
+      if (analysis.title) setTrackTitle(analysis.title);
+      if (analysis.artist) setArtist(analysis.artist);
+      if (analysis.bpm) setBpm(String(analysis.bpm));
+      if (analysis.key) setMusicalKey(analysis.key);
+      if (analysis.detected_genre) setGenre(analysis.detected_genre);
+
+      setAnalysisComplete(true);
+      toast.success('[TRACK_ANALYZED] Review details below');
+    } catch (error) {
+      console.error('Analysis error:', error);
+      toast.error('[ANALYSIS_FAILED] Try again or enter details manually');
+      // Still allow manual entry
+      const filename = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+      setTrackTitle(filename);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -384,7 +440,10 @@ const SEOGenerator = () => {
     try {
       const response = await axios.post(`${API}/seo/generate`, {
         track_title: trackTitle,
-        genre: genre
+        genre: genre,
+        bpm: bpm ? parseInt(bpm) : null,
+        key: musicalKey || null,
+        artist: artist || null
       });
       setSeoData(response.data);
       toast.success('[SEO_METADATA_GENERATED]');
@@ -423,6 +482,18 @@ const SEOGenerator = () => {
     }
   };
 
+  const clearForm = () => {
+    setTrackTitle('');
+    setArtist('');
+    setBpm('');
+    setMusicalKey('');
+    setGenre('dark_trap');
+    setUploadedFile(null);
+    setAnalysisComplete(false);
+    setSeoData(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   return (
     <div className="grid lg:grid-cols-2 gap-8">
       {/* Input Panel */}
@@ -434,26 +505,133 @@ const SEOGenerator = () => {
           <div>
             <h2 className="font-['Unbounded'] text-xl font-bold uppercase">SEO Auto-Optimizer</h2>
             <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest">
-              [AI_POWERED_GENERATION]
+              [UPLOAD_TRACK_FOR_AUTO_ANALYSIS]
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleGenerate} className="space-y-6">
+        {/* File Upload Zone */}
+        <div className="mb-6">
+          <label className="block text-zinc-400 font-mono text-xs uppercase tracking-widest mb-2">
+            [UPLOAD_AUDIO_FILE]
+          </label>
+          <div 
+            className={`border-2 border-dashed ${uploadedFile ? 'border-red-600 bg-red-900/10' : 'border-zinc-700 hover:border-red-600/50'} p-6 text-center cursor-pointer transition-all`}
+            onClick={() => fileInputRef.current?.click()}
+            data-testid="file-upload-zone"
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".mp3,.wav,.flac,.m4a,.aac,.ogg,audio/*"
+              onChange={handleFileUpload}
+              className="hidden"
+              data-testid="file-input"
+            />
+            {isAnalyzing ? (
+              <div className="flex flex-col items-center">
+                <Loader2 className="w-10 h-10 text-red-500 animate-spin mb-3" />
+                <p className="text-red-500 font-mono text-sm uppercase tracking-widest animate-pulse">
+                  [ANALYZING_TRACK...]
+                </p>
+                <p className="text-zinc-500 font-mono text-xs mt-2">Detecting BPM, Key, Metadata</p>
+              </div>
+            ) : uploadedFile ? (
+              <div className="flex flex-col items-center">
+                <Music className="w-10 h-10 text-red-500 mb-3" />
+                <p className="text-white font-mono text-sm">{uploadedFile.name}</p>
+                {analysisComplete && (
+                  <p className="text-green-500 font-mono text-xs mt-2 uppercase">[ANALYSIS_COMPLETE]</p>
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); clearForm(); }}
+                  className="text-zinc-500 hover:text-red-500 font-mono text-xs mt-3 uppercase"
+                >
+                  [CLEAR_&_UPLOAD_NEW]
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center">
+                <Upload className="w-10 h-10 text-zinc-600 mb-3" />
+                <p className="text-zinc-400 font-mono text-sm">[DROP_OR_CLICK_TO_UPLOAD]</p>
+                <p className="text-zinc-600 font-mono text-xs mt-2">MP3, WAV, FLAC, M4A supported</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Divider */}
+        <div className="flex items-center gap-4 mb-6">
+          <div className="flex-1 h-px bg-zinc-800"></div>
+          <span className="text-zinc-600 font-mono text-xs">[OR_ENTER_MANUALLY]</span>
+          <div className="flex-1 h-px bg-zinc-800"></div>
+        </div>
+
+        <form onSubmit={handleGenerate} className="space-y-4">
+          {/* Track Title */}
           <div>
             <label className="block text-zinc-400 font-mono text-xs uppercase tracking-widest mb-2">
-              [TRACK_TITLE]
+              [TRACK_TITLE] *
             </label>
             <input
               data-testid="track-title-input"
               type="text"
               value={trackTitle}
               onChange={(e) => setTrackTitle(e.target.value)}
-              placeholder="e.g., Aggressive Dark Trap 140bpm"
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-4 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
+              placeholder="e.g., Midnight Shadows"
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-3 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
             />
           </div>
 
+          {/* Artist */}
+          <div>
+            <label className="block text-zinc-400 font-mono text-xs uppercase tracking-widest mb-2">
+              [ARTIST]
+            </label>
+            <input
+              data-testid="artist-input"
+              type="text"
+              value={artist}
+              onChange={(e) => setArtist(e.target.value)}
+              placeholder="e.g., Big T"
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-3 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
+            />
+          </div>
+
+          {/* BPM and Key Row */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-zinc-400 font-mono text-xs uppercase tracking-widest mb-2">
+                [BPM]
+              </label>
+              <input
+                data-testid="bpm-input"
+                type="number"
+                value={bpm}
+                onChange={(e) => setBpm(e.target.value)}
+                placeholder="e.g., 140"
+                min="60"
+                max="200"
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-3 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-zinc-400 font-mono text-xs uppercase tracking-widest mb-2">
+                [KEY]
+              </label>
+              <input
+                data-testid="key-input"
+                type="text"
+                value={musicalKey}
+                onChange={(e) => setMusicalKey(e.target.value)}
+                placeholder="e.g., F Minor"
+                className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-3 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Genre */}
           <div>
             <label className="block text-zinc-400 font-mono text-xs uppercase tracking-widest mb-2">
               [GENRE_SELECT]
@@ -462,7 +640,7 @@ const SEOGenerator = () => {
               data-testid="genre-select"
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
-              className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-4 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
+              className="w-full bg-zinc-950 border border-zinc-800 focus:border-red-600 p-3 text-white font-mono focus:ring-1 focus:ring-red-600/50 transition-colors outline-none"
             >
               <option value="dark_trap">[DARK_TRAP]</option>
               <option value="phonk">[PHONK]</option>
@@ -473,7 +651,7 @@ const SEOGenerator = () => {
           <button
             data-testid="generate-button"
             type="submit"
-            disabled={isGenerating}
+            disabled={isGenerating || isAnalyzing}
             className="w-full bg-red-900 hover:bg-red-700 disabled:bg-zinc-800 text-white font-mono uppercase tracking-widest py-5 border border-red-500/50 hover:border-red-400 disabled:border-zinc-700 transition-all shadow-[0_0_10px_rgba(139,0,0,0.4)] hover:shadow-[0_0_20px_rgba(255,0,0,0.6)] disabled:shadow-none flex items-center justify-center gap-3"
           >
             {isGenerating ? (
@@ -506,9 +684,15 @@ const SEOGenerator = () => {
 
         {!seoData && !isGenerating && (
           <div className="h-64 flex items-center justify-center border border-dashed border-zinc-800">
-            <p className="text-zinc-600 font-mono text-sm uppercase tracking-widest">
-              [AWAITING_INPUT...]
-            </p>
+            <div className="text-center">
+              <Upload className="w-12 h-12 text-zinc-700 mx-auto mb-4" />
+              <p className="text-zinc-600 font-mono text-sm uppercase tracking-widest">
+                [UPLOAD_TRACK_OR_ENTER_DETAILS]
+              </p>
+              <p className="text-zinc-700 font-mono text-xs mt-2">
+                Auto-detect BPM & Key from your audio
+              </p>
+            </div>
           </div>
         )}
 

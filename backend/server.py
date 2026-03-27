@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -14,6 +14,18 @@ import httpx
 from bs4 import BeautifulSoup
 import asyncio
 import re
+import tempfile
+import shutil
+
+# Audio analysis imports
+import mutagen
+from mutagen.easyid3 import EasyID3
+from mutagen.mp3 import MP3
+from mutagen.flac import FLAC
+from mutagen.mp4 import MP4
+from mutagen.wave import WAVE
+import librosa
+import numpy as np
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -85,10 +97,24 @@ class AnalyticsEvent(BaseModel):
 class SEOGenerateRequest(BaseModel):
     track_title: str
     genre: str  # dark_trap, phonk, shadow_rap
+    bpm: Optional[int] = None
+    key: Optional[str] = None
+    artist: Optional[str] = None
 
 class TrendingTagsRequest(BaseModel):
     genre: str
     sources: List[str] = ["soundcloud", "youtube"]
+
+class TrackAnalysisResponse(BaseModel):
+    title: Optional[str] = None
+    artist: Optional[str] = None
+    album: Optional[str] = None
+    bpm: Optional[int] = None
+    key: Optional[str] = None
+    duration_seconds: Optional[float] = None
+    detected_genre: Optional[str] = None
+    energy_level: Optional[str] = None  # low, medium, high
+    filename: str
 
 
 # ========== AUTH HELPERS ==========
@@ -248,6 +274,188 @@ async def logout(request: Request, response: Response):
 
 # ========== SEO GENERATION ==========
 
+# Musical key names mapping
+KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+def detect_key(y, sr):
+    """Detect musical key from audio using chroma features"""
+    try:
+        # Compute chroma features
+        chroma = librosa.feature.chroma_cqt(y=y, sr=sr)
+        # Sum chroma across time
+        chroma_sum = np.sum(chroma, axis=1)
+        # Find dominant pitch class
+        key_idx = int(np.argmax(chroma_sum))
+        
+        # Determine major/minor using chroma patterns
+        # Simplified: check if minor third is stronger than major third
+        minor_third_idx = (key_idx + 3) % 12
+        major_third_idx = (key_idx + 4) % 12
+        
+        if chroma_sum[minor_third_idx] > chroma_sum[major_third_idx]:
+            return f"{KEY_NAMES[key_idx]} Minor"
+        else:
+            return f"{KEY_NAMES[key_idx]} Major"
+    except Exception as e:
+        logger.error(f"Key detection error: {e}")
+        return None
+
+def detect_energy_level(y, sr):
+    """Detect energy level from audio"""
+    try:
+        # Compute RMS energy
+        rms = librosa.feature.rms(y=y)[0]
+        avg_rms = float(np.mean(rms))
+        
+        if avg_rms < 0.05:
+            return "low"
+        elif avg_rms < 0.15:
+            return "medium"
+        else:
+            return "high"
+    except Exception:
+        return "medium"
+
+def extract_metadata(file_path: str, filename: str) -> Dict[str, Any]:
+    """Extract metadata from audio file using mutagen"""
+    metadata = {"filename": filename}
+    
+    try:
+        # Try to load with mutagen
+        audio = mutagen.File(file_path, easy=True)
+        
+        if audio is not None:
+            # Extract common tags
+            if 'title' in audio:
+                metadata['title'] = str(audio['title'][0]) if audio['title'] else None
+            if 'artist' in audio:
+                metadata['artist'] = str(audio['artist'][0]) if audio['artist'] else None
+            if 'album' in audio:
+                metadata['album'] = str(audio['album'][0]) if audio['album'] else None
+            
+            # Get duration
+            if hasattr(audio, 'info') and hasattr(audio.info, 'length'):
+                metadata['duration_seconds'] = float(audio.info.length)
+    except Exception as e:
+        logger.error(f"Metadata extraction error: {e}")
+    
+    # Fallback: extract title from filename
+    if not metadata.get('title'):
+        # Remove extension and clean up filename
+        name = Path(filename).stem
+        # Replace common separators with spaces
+        name = re.sub(r'[-_]', ' ', name)
+        # Clean up multiple spaces
+        name = re.sub(r'\s+', ' ', name).strip()
+        metadata['title'] = name
+    
+    return metadata
+
+def analyze_audio(file_path: str) -> Dict[str, Any]:
+    """Analyze audio for BPM and key detection using librosa"""
+    analysis = {}
+    
+    try:
+        # Load audio file (limit to 60 seconds for speed)
+        y, sr = librosa.load(file_path, duration=60, sr=22050)
+        
+        # Detect BPM
+        tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+        # Handle both scalar and array returns from different librosa versions
+        if hasattr(tempo, '__len__'):
+            analysis['bpm'] = int(round(float(tempo[0])))
+        else:
+            analysis['bpm'] = int(round(float(tempo)))
+        
+        # Detect key
+        key = detect_key(y, sr)
+        if key:
+            analysis['key'] = key
+        
+        # Detect energy level
+        analysis['energy_level'] = detect_energy_level(y, sr)
+        
+        # Get duration if not already set
+        analysis['duration_seconds'] = float(librosa.get_duration(y=y, sr=sr))
+        
+    except Exception as e:
+        logger.error(f"Audio analysis error: {e}")
+    
+    return analysis
+
+def suggest_genre(bpm: Optional[int], key: Optional[str], energy: Optional[str]) -> str:
+    """Suggest genre based on audio characteristics"""
+    if bpm is None:
+        return "dark_trap"  # Default
+    
+    # Phonk typically 130-160 BPM with high energy
+    if 125 <= bpm <= 165 and energy == "high":
+        return "phonk"
+    # Dark trap typically 130-150 BPM
+    elif 125 <= bpm <= 155:
+        return "dark_trap"
+    # Shadow rap typically slower, 80-120 BPM
+    elif 75 <= bpm <= 125:
+        return "shadow_rap"
+    else:
+        return "dark_trap"
+
+
+@api_router.post("/track/analyze", response_model=TrackAnalysisResponse)
+async def analyze_track(file: UploadFile = File(...)):
+    """Upload and analyze an audio track for metadata and audio characteristics"""
+    
+    # Validate file type
+    allowed_extensions = {'.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg'}
+    file_ext = Path(file.filename).suffix.lower()
+    
+    if file_ext not in allowed_extensions:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Unsupported file format. Allowed: {', '.join(allowed_extensions)}"
+        )
+    
+    # Create temp file
+    temp_dir = tempfile.mkdtemp()
+    temp_path = os.path.join(temp_dir, file.filename)
+    
+    try:
+        # Save uploaded file
+        with open(temp_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        # Extract metadata
+        metadata = extract_metadata(temp_path, file.filename)
+        
+        # Analyze audio
+        analysis = analyze_audio(temp_path)
+        
+        # Merge results
+        result = {
+            **metadata,
+            **analysis
+        }
+        
+        # Suggest genre based on analysis
+        result['detected_genre'] = suggest_genre(
+            result.get('bpm'),
+            result.get('key'),
+            result.get('energy_level')
+        )
+        
+        return TrackAnalysisResponse(**result)
+        
+    except Exception as e:
+        logger.error(f"Track analysis failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+    finally:
+        # Cleanup temp files
+        try:
+            shutil.rmtree(temp_dir)
+        except Exception:
+            pass
+
+
 GENRE_PROMPTS = {
     "dark_trap": """[GENRE_CONTEXT: DARK_TRAP]
 You are an SEO expert for Dark Trap music. Focus on:
@@ -279,6 +487,16 @@ async def generate_seo(request_data: SEOGenerateRequest, request: Request):
     
     genre_context = GENRE_PROMPTS.get(request_data.genre, GENRE_PROMPTS["dark_trap"])
     
+    # Build track details section with all available info
+    track_details = f"[TRACK_TITLE]: {request_data.track_title}\n[GENRE]: {request_data.genre.replace('_', ' ').title()}"
+    
+    if request_data.bpm:
+        track_details += f"\n[BPM]: {request_data.bpm}"
+    if request_data.key:
+        track_details += f"\n[KEY]: {request_data.key}"
+    if request_data.artist:
+        track_details += f"\n[ARTIST]: {request_data.artist}"
+    
     system_message = f"""You are BIG T's AI SEO Optimizer for music tracks.
 {genre_context}
 
@@ -292,19 +510,18 @@ Links to include:
 - YouTube: https://youtube.com/@BigTDarkBeats
 
 [STYLE_REQUIREMENTS]
-- Titles: ALL CAPS with fire emojis
-- Descriptions: Professional but edgy
-- Tags: Mix trending and niche hashtags"""
+- Titles: ALL CAPS with fire emojis, include BPM if provided
+- Descriptions: Professional but edgy, mention key/BPM for producers
+- Tags: Mix trending and niche hashtags, include BPM-specific tags"""
 
     user_prompt = f"""Generate optimized SEO metadata for this track:
 
-[TRACK_TITLE]: {request_data.track_title}
-[GENRE]: {request_data.genre.replace('_', ' ').title()}
+{track_details}
 
 Provide:
-1. [SEO_TITLE] - Optimized title for SoundCloud/YouTube (include @BigTDarkBeats)
-2. [SEO_DESCRIPTION] - Full description with links and call-to-action
-3. [TAG_CLOUD] - 15-20 relevant hashtags for discovery
+1. [SEO_TITLE] - Optimized title for SoundCloud/YouTube (include @BigTDarkBeats, include BPM if provided)
+2. [SEO_DESCRIPTION] - Full description with links, call-to-action, and technical details for producers
+3. [TAG_CLOUD] - 15-20 relevant hashtags for discovery (include BPM tag if BPM provided)
 
 Format as JSON:
 {{"title": "...", "description": "...", "tags": ["#tag1", "#tag2", ...]}}"""
