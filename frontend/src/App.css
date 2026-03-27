@@ -1,34 +1,221 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+/* ========== BASE STYLES ========== */
+body {
+  background-color: #050505;
+  color: #ffffff;
+  font-family: 'JetBrains Mono', monospace;
+  margin: 0;
+  overflow-x: hidden;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+/* ========== DARK THEME VARIABLES ========== */
+:root {
+  --bg-primary: #050505;
+  --bg-secondary: #0A0000;
+  --bg-tertiary: #120000;
+  --text-primary: #FFFFFF;
+  --text-secondary: #A1A1AA;
+  --text-muted: #52525B;
+  --accent-blood: #8B0000;
+  --accent-bright: #FF0000;
+  --accent-neon: #FF3B30;
+  --border-red: rgba(139, 0, 0, 0.4);
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+/* ========== SCROLLBAR ========== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-.App-link {
-    color: #61dafb;
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+::-webkit-scrollbar-thumb {
+  background: var(--accent-blood);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-bright);
+}
+
+/* ========== SELECTION ========== */
+::selection {
+  background: var(--accent-blood);
+  color: white;
+}
+
+/* ========== INPUT AUTOFILL ========== */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  border: 1px solid #27272a;
+  -webkit-text-fill-color: white;
+  -webkit-box-shadow: 0 0 0px 1000px #09090b inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ========== ANIMATIONS ========== */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-red {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(139, 0, 0, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 25px rgba(255, 0, 0, 0.6);
+  }
+}
+
+@keyframes glitch {
+  0%, 100% {
+    transform: translate(0);
+  }
+  20% {
+    transform: translate(-2px, 2px);
+  }
+  40% {
+    transform: translate(-2px, -2px);
+  }
+  60% {
+    transform: translate(2px, 2px);
+  }
+  80% {
+    transform: translate(2px, -2px);
+  }
+}
+
+.animate-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+.pulse-glow {
+  animation: pulse-red 2s infinite;
+}
+
+/* ========== BLOOD DRIP EFFECT ========== */
+.blood-border-top {
+  border-top: 4px solid var(--accent-blood);
+  position: relative;
+}
+
+.blood-border-top::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  width: 6px;
+  height: 20px;
+  background: var(--accent-blood);
+  border-radius: 0 0 3px 3px;
+  animation: drip 3s infinite;
+}
+
+.blood-border-top::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 30%;
+  width: 4px;
+  height: 15px;
+  background: var(--accent-blood);
+  border-radius: 0 0 2px 2px;
+  animation: drip 4s infinite 1s;
+}
+
+@keyframes drip {
+  0%, 100% {
+    height: 15px;
+    opacity: 1;
+  }
+  50% {
+    height: 30px;
+    opacity: 0.7;
+  }
+}
+
+/* ========== GLASS PANEL ========== */
+.glass-panel {
+  background: rgba(5, 5, 5, 0.9);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-red);
+}
+
+/* ========== TERMINAL TEXT ========== */
+.terminal-text {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-neon);
+  text-shadow: 0 0 5px var(--accent-blood);
+}
+
+/* ========== HOVER EFFECTS ========== */
+.hover-glow:hover {
+  box-shadow: 0 0 20px rgba(255, 0, 0, 0.3);
+}
+
+/* ========== LOADING SKELETON ========== */
+.skeleton {
+  background: linear-gradient(90deg, #1a1a1a 25%, #2a2a2a 50%, #1a1a1a 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ========== TAG STYLES ========== */
+.tag-cloud-item {
+  transition: all 0.15s ease;
+}
+
+.tag-cloud-item:hover {
+  transform: scale(1.05);
+  background: rgba(139, 0, 0, 0.4);
+}
+
+/* ========== MODAL OVERLAY ========== */
+.modal-overlay {
+  backdrop-filter: blur(4px);
+}
+
+/* ========== FOCUS STATES ========== */
+*:focus-visible {
+  outline: 2px solid var(--accent-blood);
+  outline-offset: 2px;
+}
+
+/* ========== BUTTON ACTIVE STATE ========== */
+button:active {
+  transform: scale(0.98);
+}
+
+/* ========== RESPONSIVE TYPOGRAPHY ========== */
+@media (max-width: 640px) {
+  .font-unbounded {
+    font-size: clamp(1.5rem, 5vw, 2.5rem);
+  }
 }

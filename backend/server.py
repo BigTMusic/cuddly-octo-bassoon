@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +7,13 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import httpx
+from bs4 import BeautifulSoup
+import asyncio
+import re
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,56 +23,554 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+
+# ========== MODELS ==========
+
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class UserSession(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    user_id: str
+    session_token: str
+    expires_at: datetime
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class SEOPreset(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    preset_id: str = Field(default_factory=lambda: f"preset_{uuid.uuid4().hex[:12]}")
+    user_id: str
+    name: str
+    track_title: str
+    genre: str
+    generated_title: str
+    generated_description: str
+    generated_tags: List[str]
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class SEOPresetCreate(BaseModel):
+    name: str
+    track_title: str
+    genre: str
+    generated_title: str
+    generated_description: str
+    generated_tags: List[str]
+
+class AnalyticsEvent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    event_id: str = Field(default_factory=lambda: f"evt_{uuid.uuid4().hex[:12]}")
+    user_id: Optional[str] = None
+    event_type: str  # seo_generation, preset_saved, preset_loaded, tag_scraped
+    metadata: Dict[str, Any] = {}
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class SEOGenerateRequest(BaseModel):
+    track_title: str
+    genre: str  # dark_trap, phonk, shadow_rap
+
+class TrendingTagsRequest(BaseModel):
+    genre: str
+    sources: List[str] = ["soundcloud", "youtube"]
+
+
+# ========== AUTH HELPERS ==========
+
+async def get_current_user(request: Request) -> Optional[User]:
+    """Extract and validate user from session token"""
+    session_token = request.cookies.get("session_token")
+    if not session_token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            session_token = auth_header.split(" ")[1]
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    if not session_token:
+        return None
+    
+    session_doc = await db.user_sessions.find_one(
+        {"session_token": session_token},
+        {"_id": 0}
+    )
+    
+    if not session_doc:
+        return None
+    
+    # Check expiry with timezone awareness
+    expires_at = session_doc["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        return None
+    
+    user_doc = await db.users.find_one(
+        {"user_id": session_doc["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not user_doc:
+        return None
+    
+    return User(**user_doc)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+async def require_auth(request: Request) -> User:
+    """Require authentication - raises 401 if not authenticated"""
+    user = await get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
+# ========== AUTH ENDPOINTS ==========
+
+@api_router.post("/auth/session")
+async def create_session(request: Request, response: Response):
+    """Exchange session_id for session_token after Google OAuth"""
+    body = await request.json()
+    session_id = body.get("session_id")
+    
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id required")
+    
+    # Call Emergent Auth to get user data
+    async with httpx.AsyncClient() as client:
+        auth_response = await client.get(
+            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+            headers={"X-Session-ID": session_id}
+        )
+        
+        if auth_response.status_code != 200:
+            raise HTTPException(status_code=401, detail="Invalid session_id")
+        
+        user_data = auth_response.json()
+    
+    # Check if user exists
+    existing_user = await db.users.find_one(
+        {"email": user_data["email"]},
+        {"_id": 0}
+    )
+    
+    if existing_user:
+        user_id = existing_user["user_id"]
+        # Update user info if changed
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "name": user_data["name"],
+                "picture": user_data.get("picture")
+            }}
+        )
+    else:
+        # Create new user
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        user = User(
+            user_id=user_id,
+            email=user_data["email"],
+            name=user_data["name"],
+            picture=user_data.get("picture")
+        )
+        user_dict = user.model_dump()
+        user_dict["created_at"] = user_dict["created_at"].isoformat()
+        await db.users.insert_one(user_dict)
+    
+    # Create session
+    session_token = user_data.get("session_token", f"sess_{uuid.uuid4().hex}")
+    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+    
+    session = UserSession(
+        user_id=user_id,
+        session_token=session_token,
+        expires_at=expires_at
+    )
+    session_dict = session.model_dump()
+    session_dict["created_at"] = session_dict["created_at"].isoformat()
+    session_dict["expires_at"] = session_dict["expires_at"].isoformat()
+    
+    # Remove old sessions for this user
+    await db.user_sessions.delete_many({"user_id": user_id})
+    await db.user_sessions.insert_one(session_dict)
+    
+    # Set cookie
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        max_age=7 * 24 * 60 * 60,
+        path="/"
+    )
+    
+    # Get user for response
+    user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    
+    return {"user": user_doc, "session_token": session_token}
+
+
+@api_router.get("/auth/me")
+async def get_me(request: Request):
+    """Get current authenticated user"""
+    user = await get_current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user.model_dump()
+
+
+@api_router.post("/auth/logout")
+async def logout(request: Request, response: Response):
+    """Logout user"""
+    session_token = request.cookies.get("session_token")
+    if session_token:
+        await db.user_sessions.delete_many({"session_token": session_token})
+    
+    response.delete_cookie(key="session_token", path="/")
+    return {"message": "Logged out"}
+
+
+# ========== SEO GENERATION ==========
+
+GENRE_PROMPTS = {
+    "dark_trap": """[GENRE_CONTEXT: DARK_TRAP]
+You are an SEO expert for Dark Trap music. Focus on:
+- [BASS_BOOST] heavy 808s and sub-bass
+- [DARK_MELODY] minor keys, haunting synths
+- [TRAP_DRUMS] aggressive hi-hats, snares
+- [ATMOSPHERE] dark, menacing, underground vibes""",
+    
+    "phonk": """[GENRE_CONTEXT: PHONK]
+You are an SEO expert for Phonk music. Focus on:
+- [COWBELL] signature cowbell rhythms
+- [DRIFT_AESTHETIC] racing, drifting car culture
+- [MEMPHIS_SAMPLE] vintage Memphis rap samples
+- [BASS_HEAVY] distorted 808 bass patterns""",
+    
+    "shadow_rap": """[GENRE_CONTEXT: SHADOW_RAP]
+You are an SEO expert for Shadow Rap music. Focus on:
+- [DARK_LYRICAL] introspective, dark themes
+- [MINIMAL_BEAT] stripped-down production
+- [ATMOSPHERE] ethereal, ghostly soundscapes
+- [UNDERGROUND] raw, unpolished authenticity"""
+}
+
+
+@api_router.post("/seo/generate")
+async def generate_seo(request_data: SEOGenerateRequest, request: Request):
+    """Generate SEO metadata using Claude AI"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+    
+    genre_context = GENRE_PROMPTS.get(request_data.genre, GENRE_PROMPTS["dark_trap"])
+    
+    system_message = f"""You are BIG T's AI SEO Optimizer for music tracks.
+{genre_context}
+
+[OUTPUT_FORMAT]
+Generate SEO metadata for SoundCloud and YouTube.
+Use [TECHNICAL_MARKERS] in square brackets for emphasis.
+Include @BigTDarkBeats handle in descriptions.
+
+Links to include:
+- SoundCloud: https://on.soundcloud.com/ePyTU8jmTwTOA3sEDV
+- YouTube: https://youtube.com/@BigTDarkBeats
+
+[STYLE_REQUIREMENTS]
+- Titles: ALL CAPS with fire emojis
+- Descriptions: Professional but edgy
+- Tags: Mix trending and niche hashtags"""
+
+    user_prompt = f"""Generate optimized SEO metadata for this track:
+
+[TRACK_TITLE]: {request_data.track_title}
+[GENRE]: {request_data.genre.replace('_', ' ').title()}
+
+Provide:
+1. [SEO_TITLE] - Optimized title for SoundCloud/YouTube (include @BigTDarkBeats)
+2. [SEO_DESCRIPTION] - Full description with links and call-to-action
+3. [TAG_CLOUD] - 15-20 relevant hashtags for discovery
+
+Format as JSON:
+{{"title": "...", "description": "...", "tags": ["#tag1", "#tag2", ...]}}"""
+
+    try:
+        api_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not api_key:
+            raise HTTPException(status_code=500, detail="LLM API key not configured")
+        
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=f"seo_{uuid.uuid4().hex[:8]}",
+            system_message=system_message
+        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        
+        user_message = UserMessage(text=user_prompt)
+        response = await chat.send_message(user_message)
+        
+        # Parse JSON from response
+        import json
+        json_match = re.search(r'\{[^{}]*\}', response, re.DOTALL)
+        if json_match:
+            seo_data = json.loads(json_match.group())
+        else:
+            # Fallback if no JSON found
+            seo_data = {
+                "title": f"🔥 {request_data.track_title.upper()} (Official Audio) | BIG T MUSIC @BigTDarkBeats",
+                "description": response,
+                "tags": ["#BigTMusic", "#DarkTrap", "#Phonk", "#TypeBeat"]
+            }
+        
+        # Log analytics
+        user = await get_current_user(request)
+        await log_analytics(
+            user_id=user.user_id if user else None,
+            event_type="seo_generation",
+            metadata={"genre": request_data.genre, "track_title": request_data.track_title}
+        )
+        
+        return seo_data
+        
+    except Exception as e:
+        logger.error(f"SEO generation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ========== TRENDING TAGS SCRAPER ==========
+
+async def scrape_soundcloud_tags(genre: str) -> List[str]:
+    """Scrape trending tags from SoundCloud genre pages"""
+    genre_urls = {
+        "dark_trap": "https://soundcloud.com/tags/dark%20trap",
+        "phonk": "https://soundcloud.com/tags/phonk",
+        "shadow_rap": "https://soundcloud.com/tags/underground%20rap"
+    }
+    
+    tags = []
+    url = genre_urls.get(genre, genre_urls["dark_trap"])
+    
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=10.0)
+            if response.status_code == 200:
+                soup = BeautifulSoup(response.text, 'html.parser')
+                # Extract tags from page
+                tag_elements = soup.find_all(['a', 'span'], class_=lambda x: x and 'tag' in str(x).lower())
+                for elem in tag_elements[:15]:
+                    tag_text = elem.get_text(strip=True)
+                    if tag_text and not tag_text.startswith('#'):
+                        tags.append(f"#{tag_text.replace(' ', '')}")
+    except Exception as e:
+        logger.error(f"SoundCloud scrape error: {e}")
+    
+    # Add known trending tags as fallback
+    fallback_tags = {
+        "dark_trap": ["#DarkTrap", "#TrapBeats", "#808Bass", "#DarkVibes", "#UndergroundTrap", "#HardTrap", "#AggressiveBeats"],
+        "phonk": ["#Phonk", "#DriftPhonk", "#MemphisPhonk", "#Cowbell", "#PhonkBeats", "#DriftMusic", "#RacingMusic"],
+        "shadow_rap": ["#ShadowRap", "#UndergroundRap", "#DarkHipHop", "#LoFiRap", "#RawRap", "#AlternativeRap"]
+    }
+    
+    tags.extend(fallback_tags.get(genre, fallback_tags["dark_trap"]))
+    return list(set(tags))[:20]
+
+
+async def scrape_youtube_tags(genre: str) -> List[str]:
+    """Get trending YouTube music tags for genre"""
+    # YouTube API would require credentials, so we use known trending tags
+    youtube_tags = {
+        "dark_trap": ["#TypeBeat", "#FreeForProfit", "#DarkBeat", "#TrapBeat2026", "#ProducerLife", "#BeatMaker", "#StudioVibes"],
+        "phonk": ["#PhonkTypebeat", "#DriftEdit", "#CarEdit", "#PhonkMusic2026", "#MemphisRap", "#HousephonK", "#BrazilianPhonk"],
+        "shadow_rap": ["#UndergroundTypebeat", "#DarkRap", "#CloudRap", "#ExperimentalRap", "#LoFiBeat", "#ChillBeat"]
+    }
+    
+    return youtube_tags.get(genre, youtube_tags["dark_trap"])
+
+
+@api_router.post("/tags/trending")
+async def get_trending_tags(request_data: TrendingTagsRequest, request: Request):
+    """Get trending tags from SoundCloud and YouTube"""
+    tags = {"soundcloud": [], "youtube": [], "combined": []}
+    
+    tasks = []
+    if "soundcloud" in request_data.sources:
+        tasks.append(("soundcloud", scrape_soundcloud_tags(request_data.genre)))
+    if "youtube" in request_data.sources:
+        tasks.append(("youtube", scrape_youtube_tags(request_data.genre)))
+    
+    for source, task in tasks:
+        result = await task
+        tags[source] = result
+        tags["combined"].extend(result)
+    
+    tags["combined"] = list(set(tags["combined"]))[:30]
+    
+    # Log analytics
+    user = await get_current_user(request)
+    await log_analytics(
+        user_id=user.user_id if user else None,
+        event_type="tag_scraped",
+        metadata={"genre": request_data.genre, "sources": request_data.sources}
+    )
+    
+    return tags
+
+
+# ========== PRESETS ==========
+
+@api_router.post("/presets", response_model=SEOPreset)
+async def create_preset(preset_data: SEOPresetCreate, request: Request):
+    """Save SEO preset for authenticated user"""
+    user = await require_auth(request)
+    
+    preset = SEOPreset(
+        user_id=user.user_id,
+        **preset_data.model_dump()
+    )
+    
+    preset_dict = preset.model_dump()
+    preset_dict["created_at"] = preset_dict["created_at"].isoformat()
+    
+    await db.seo_presets.insert_one(preset_dict)
+    
+    await log_analytics(
+        user_id=user.user_id,
+        event_type="preset_saved",
+        metadata={"preset_name": preset_data.name}
+    )
+    
+    return preset
+
+
+@api_router.get("/presets", response_model=List[SEOPreset])
+async def get_presets(request: Request):
+    """Get all presets for authenticated user"""
+    user = await require_auth(request)
+    
+    presets = await db.seo_presets.find(
+        {"user_id": user.user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    for preset in presets:
+        if isinstance(preset.get("created_at"), str):
+            preset["created_at"] = datetime.fromisoformat(preset["created_at"])
+    
+    return presets
+
+
+@api_router.delete("/presets/{preset_id}")
+async def delete_preset(preset_id: str, request: Request):
+    """Delete a preset"""
+    user = await require_auth(request)
+    
+    result = await db.seo_presets.delete_one({
+        "preset_id": preset_id,
+        "user_id": user.user_id
+    })
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Preset not found")
+    
+    return {"message": "Preset deleted"}
+
+
+# ========== ANALYTICS ==========
+
+async def log_analytics(user_id: Optional[str], event_type: str, metadata: Dict[str, Any]):
+    """Log analytics event"""
+    event = AnalyticsEvent(
+        user_id=user_id,
+        event_type=event_type,
+        metadata=metadata
+    )
+    event_dict = event.model_dump()
+    event_dict["created_at"] = event_dict["created_at"].isoformat()
+    await db.analytics_events.insert_one(event_dict)
+
+
+@api_router.get("/analytics/stats")
+async def get_analytics_stats(request: Request):
+    """Get analytics statistics for authenticated user"""
+    user = await require_auth(request)
+    
+    # Get counts for different event types
+    pipeline = [
+        {"$match": {"user_id": user.user_id}},
+        {"$group": {"_id": "$event_type", "count": {"$sum": 1}}}
+    ]
+    
+    results = await db.analytics_events.aggregate(pipeline).to_list(100)
+    
+    stats = {
+        "total_generations": 0,
+        "total_presets": 0,
+        "total_tag_scrapes": 0,
+        "recent_activity": []
+    }
+    
+    for result in results:
+        if result["_id"] == "seo_generation":
+            stats["total_generations"] = result["count"]
+        elif result["_id"] == "preset_saved":
+            stats["total_presets"] = result["count"]
+        elif result["_id"] == "tag_scraped":
+            stats["total_tag_scrapes"] = result["count"]
+    
+    # Get recent activity
+    recent = await db.analytics_events.find(
+        {"user_id": user.user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).limit(10).to_list(10)
+    
+    stats["recent_activity"] = recent
+    
+    return stats
+
+
+@api_router.get("/analytics/global")
+async def get_global_analytics():
+    """Get global usage statistics (public endpoint for landing)"""
+    total_generations = await db.analytics_events.count_documents({"event_type": "seo_generation"})
+    total_users = await db.users.count_documents({})
+    
+    return {
+        "total_generations": total_generations,
+        "total_users": total_users,
+        "genres_supported": ["Dark Trap", "Phonk", "Shadow Rap"]
+    }
+
+
+# ========== HEALTH & ROOT ==========
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "BIG T MUSIC SEO API", "version": "1.0.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/health")
+async def health_check():
+    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
-# Include the router in the main app
+
+# Include router
 app.include_router(api_router)
 
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -77,12 +579,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
