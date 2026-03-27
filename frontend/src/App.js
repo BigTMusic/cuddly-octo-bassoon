@@ -164,20 +164,51 @@ const LandingPage = () => {
     fetchStats();
   }, []);
 
+  // Track page visit
+  useEffect(() => {
+    const trackVisit = async () => {
+      try {
+        await axios.post(`${API}/track/visit`, {
+          page: 'Landing Page',
+          referrer: document.referrer || null,
+          user_agent: navigator.userAgent
+        });
+      } catch (error) {
+        console.error('Visit tracking error:', error);
+      }
+    };
+    trackVisit();
+  }, []);
+
+  const backgroundImage = "https://customer-assets.emergentagent.com/job_soundcloud-seo-tool/artifacts/r701prbg_4d5cdeca-5579-4d81-93a3-84033ca92a2d.jpeg";
+
   return (
-    <div className="min-h-screen bg-[#050505] text-white overflow-hidden">
-      {/* Blood Drip Hero */}
-      <header className="relative py-20 px-6 border-b-4 border-red-900">
-        <div className="absolute inset-0 bg-gradient-to-b from-red-950/20 to-transparent" />
-        
-        <div className="max-w-6xl mx-auto relative z-10">
-          <div className="text-center mb-12">
-            <h1 
-              data-testid="landing-title"
-              className="font-['Unbounded'] text-5xl md:text-7xl font-black uppercase tracking-tighter text-white mb-4"
-              style={{ textShadow: '0 0 40px rgba(139, 0, 0, 0.6)' }}
-            >
-              BIG T MUSIC
+    <div 
+      className="min-h-screen text-white overflow-hidden relative"
+      style={{
+        backgroundImage: `url(${backgroundImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed'
+      }}
+    >
+      {/* Dark overlay for readability */}
+      <div className="absolute inset-0 bg-black/70 z-0" />
+      
+      {/* Content */}
+      <div className="relative z-10">
+        {/* Blood Drip Hero */}
+        <header className="relative py-20 px-6 border-b-4 border-red-900">
+          <div className="absolute inset-0 bg-gradient-to-b from-red-950/30 to-transparent" />
+          
+          <div className="max-w-6xl mx-auto relative z-10">
+            <div className="text-center mb-12">
+              <h1 
+                data-testid="landing-title"
+                className="font-['Unbounded'] text-5xl md:text-7xl font-black uppercase tracking-tighter text-white mb-4"
+                style={{ textShadow: '0 0 40px rgba(139, 0, 0, 0.6), 0 0 80px rgba(255, 100, 0, 0.4)' }}
+              >
+                BIG T MUSIC
             </h1>
             <p className="text-red-500 font-mono text-lg uppercase tracking-[0.3em]">
               [SEO_OPTIMIZER_PRO]
@@ -249,7 +280,7 @@ const LandingPage = () => {
             target="_blank"
             rel="noreferrer"
             data-testid="soundcloud-link"
-            className="flex items-center gap-3 bg-black border border-orange-500/50 px-6 py-3 font-mono uppercase tracking-widest text-orange-500 hover:bg-orange-500/10 transition-all"
+            className="flex items-center gap-3 bg-black/80 backdrop-blur border border-orange-500/50 px-6 py-3 font-mono uppercase tracking-widest text-orange-500 hover:bg-orange-500/10 transition-all"
           >
             <Music className="w-5 h-5" />
             SoundCloud
@@ -259,13 +290,14 @@ const LandingPage = () => {
             target="_blank"
             rel="noreferrer"
             data-testid="youtube-link"
-            className="flex items-center gap-3 bg-black border border-red-500/50 px-6 py-3 font-mono uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-all"
+            className="flex items-center gap-3 bg-black/80 backdrop-blur border border-red-500/50 px-6 py-3 font-mono uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-all"
           >
             <Youtube className="w-5 h-5" />
             YouTube
           </a>
         </div>
       </footer>
+      </div>
     </div>
   );
 };

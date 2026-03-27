@@ -16,6 +16,7 @@ import asyncio
 import re
 import tempfile
 import shutil
+import resend
 
 # Audio analysis imports
 import mutagen
@@ -29,6 +30,11 @@ import numpy as np
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+
+# Configure Resend
+resend.api_key = os.environ.get('RESEND_API_KEY', '')
+NOTIFICATION_EMAIL = "LairTyler22@Gmail.com"
+SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -1348,12 +1354,84 @@ async def get_global_analytics():
     """Get global usage statistics (public endpoint for landing)"""
     total_generations = await db.analytics_events.count_documents({"event_type": "seo_generation"})
     total_users = await db.users.count_documents({})
+    total_visits = await db.site_visits.count_documents({})
     
     return {
         "total_generations": total_generations,
         "total_users": total_users,
-        "genres_supported": ["Dark Trap", "Phonk", "Shadow Rap"]
+        "total_visits": total_visits,
+        "genres_supported": 58
     }
+
+
+# ========== VISIT TRACKING & EMAIL NOTIFICATIONS ==========
+
+class VisitData(BaseModel):
+    page: str
+    referrer: Optional[str] = None
+    user_agent: Optional[str] = None
+
+async def send_visit_notification(visit_info: dict):
+    """Send email notification for site visit (non-blocking)"""
+    if not resend.api_key:
+        logger.warning("RESEND_API_KEY not configured, skipping email notification")
+        return
+    
+    try:
+        html_content = f"""
+        <div style="font-family: 'Courier New', monospace; background: #0a0a0a; color: #fff; padding: 30px; border: 2px solid #8B0000;">
+            <h1 style="color: #ff0000; margin: 0 0 20px 0;">🔥 NEW VISITOR - BIG T MUSIC</h1>
+            <div style="background: #1a1a1a; padding: 20px; border-left: 4px solid #8B0000;">
+                <p style="margin: 10px 0;"><strong style="color: #ff4444;">PAGE:</strong> {visit_info.get('page', 'Unknown')}</p>
+                <p style="margin: 10px 0;"><strong style="color: #ff4444;">TIME:</strong> {visit_info.get('timestamp', 'Unknown')}</p>
+                <p style="margin: 10px 0;"><strong style="color: #ff4444;">IP:</strong> {visit_info.get('ip', 'Unknown')}</p>
+                <p style="margin: 10px 0;"><strong style="color: #ff4444;">REFERRER:</strong> {visit_info.get('referrer', 'Direct')}</p>
+                <p style="margin: 10px 0;"><strong style="color: #ff4444;">BROWSER:</strong> {visit_info.get('user_agent', 'Unknown')[:100]}...</p>
+            </div>
+            <p style="color: #666; margin-top: 20px; font-size: 12px;">[AUTOMATED_NOTIFICATION] - BIG T MUSIC SEO Dashboard</p>
+        </div>
+        """
+        
+        params = {
+            "from": SENDER_EMAIL,
+            "to": [NOTIFICATION_EMAIL],
+            "subject": f"🔥 New Visitor on BIG T MUSIC - {visit_info.get('page', 'Home')}",
+            "html": html_content
+        }
+        
+        await asyncio.to_thread(resend.Emails.send, params)
+        logger.info(f"Visit notification sent to {NOTIFICATION_EMAIL}")
+    except Exception as e:
+        logger.error(f"Failed to send visit notification: {e}")
+
+
+@api_router.post("/track/visit")
+async def track_visit(visit_data: VisitData, request: Request):
+    """Track site visit and send email notification"""
+    
+    # Get visitor info
+    client_ip = request.client.host if request.client else "Unknown"
+    forwarded_for = request.headers.get("X-Forwarded-For", "")
+    if forwarded_for:
+        client_ip = forwarded_for.split(",")[0].strip()
+    
+    visit_info = {
+        "visit_id": f"visit_{uuid.uuid4().hex[:12]}",
+        "page": visit_data.page,
+        "referrer": visit_data.referrer or "Direct",
+        "user_agent": visit_data.user_agent or request.headers.get("User-Agent", "Unknown"),
+        "ip": client_ip,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Store visit in database
+    await db.site_visits.insert_one(visit_info)
+    
+    # Send email notification (non-blocking)
+    asyncio.create_task(send_visit_notification(visit_info))
+    
+    return {"status": "tracked", "visit_id": visit_info["visit_id"]}
 
 
 # ========== HEALTH & ROOT ==========
