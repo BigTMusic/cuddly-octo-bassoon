@@ -192,8 +192,8 @@ const LandingPage = () => {
         backgroundAttachment: 'fixed'
       }}
     >
-      {/* Dark overlay for readability */}
-      <div className="absolute inset-0 bg-black/70 z-0" />
+      {/* Dark overlay for readability - reduced for more wallpaper visibility */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/60 z-0" />
       
       {/* Content */}
       <div className="relative z-10">
@@ -227,7 +227,7 @@ const LandingPage = () => {
             <button
               data-testid="login-button"
               onClick={login}
-              className="bg-red-900 hover:bg-red-700 text-white font-mono uppercase tracking-widest px-10 py-5 text-lg border border-red-500/50 hover:border-red-400 transition-all shadow-[0_0_30px_rgba(139,0,0,0.4)] hover:shadow-[0_0_50px_rgba(255,0,0,0.6)]"
+              className="bg-red-900/60 backdrop-blur-md hover:bg-red-700/70 text-white font-mono uppercase tracking-widest px-10 py-5 text-lg border border-red-500/50 hover:border-red-400 transition-all shadow-[0_0_30px_rgba(139,0,0,0.4)] hover:shadow-[0_0_50px_rgba(255,0,0,0.6)]"
             >
               [SIGN_IN_WITH_GOOGLE]
             </button>
@@ -235,17 +235,17 @@ const LandingPage = () => {
 
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mt-16 max-w-4xl mx-auto">
-            <div className="bg-black border border-red-900/40 p-6 text-center">
+            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center">
               <p className="font-['Unbounded'] text-4xl font-black text-white">{globalStats.total_generations}</p>
-              <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest mt-2">[SEO_GENERATED]</p>
+              <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest mt-2">[SEO_GENERATED]</p>
             </div>
-            <div className="bg-black border border-red-900/40 p-6 text-center">
+            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center">
               <p className="font-['Unbounded'] text-4xl font-black text-white">{globalStats.total_users}</p>
-              <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest mt-2">[PRODUCERS]</p>
+              <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest mt-2">[PRODUCERS]</p>
             </div>
-            <div className="bg-black border border-red-900/40 p-6 text-center col-span-2 md:col-span-1">
+            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center col-span-2 md:col-span-1">
               <p className="font-['Unbounded'] text-4xl font-black text-red-500">58+</p>
-              <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest mt-2">[GENRES]</p>
+              <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest mt-2">[GENRES]</p>
             </div>
           </div>
         </div>
@@ -303,10 +303,10 @@ const LandingPage = () => {
 };
 
 const FeatureCard = ({ icon, title, description }) => (
-  <div className="bg-black border-t-4 border-t-red-700 border border-red-900/40 p-8 hover:border-red-600/60 transition-all">
+  <div className="bg-black/40 backdrop-blur-md border-t-4 border-t-red-700/80 border border-red-900/40 p-8 hover:border-red-600/60 hover:bg-black/50 transition-all">
     <div className="text-red-500 mb-4">{icon}</div>
     <h3 className="font-['Unbounded'] text-xl font-bold text-white uppercase mb-3">{title}</h3>
-    <p className="text-zinc-400 font-mono text-sm">{description}</p>
+    <p className="text-zinc-300 font-mono text-sm">{description}</p>
   </div>
 );
 
