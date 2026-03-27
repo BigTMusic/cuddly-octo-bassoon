@@ -145,6 +145,8 @@ const LandingPage = () => {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const [globalStats, setGlobalStats] = useState({ total_generations: 0, total_users: 0 });
+  const [activeViewers, setActiveViewers] = useState(1);
+  const [visitorId, setVisitorId] = useState(null);
 
   useEffect(() => {
     if (user) {
@@ -164,20 +166,57 @@ const LandingPage = () => {
     fetchStats();
   }, []);
 
-  // Track page visit
+  // Track page visit and get visitor ID
   useEffect(() => {
     const trackVisit = async () => {
       try {
-        await axios.post(`${API}/track/visit`, {
+        const response = await axios.post(`${API}/track/visit`, {
           page: 'Landing Page',
           referrer: document.referrer || null,
           user_agent: navigator.userAgent
         });
+        if (response.data.visitor_id) {
+          setVisitorId(response.data.visitor_id);
+        }
       } catch (error) {
         console.error('Visit tracking error:', error);
       }
     };
     trackVisit();
+  }, []);
+
+  // Heartbeat to keep active viewer count updated
+  useEffect(() => {
+    if (!visitorId) return;
+
+    const heartbeat = async () => {
+      try {
+        await axios.post(`${API}/track/heartbeat`, { visitor_id: visitorId });
+      } catch (error) {
+        console.error('Heartbeat error:', error);
+      }
+    };
+
+    // Send heartbeat every 30 seconds
+    const interval = setInterval(heartbeat, 30000);
+    return () => clearInterval(interval);
+  }, [visitorId]);
+
+  // Fetch active viewers count
+  useEffect(() => {
+    const fetchActiveViewers = async () => {
+      try {
+        const response = await axios.get(`${API}/track/active-viewers`);
+        setActiveViewers(response.data.active_viewers);
+      } catch (error) {
+        console.error('Active viewers error:', error);
+      }
+    };
+
+    fetchActiveViewers();
+    // Update every 10 seconds
+    const interval = setInterval(fetchActiveViewers, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const backgroundImage = "https://customer-assets.emergentagent.com/job_soundcloud-seo-tool/artifacts/r701prbg_4d5cdeca-5579-4d81-93a3-84033ca92a2d.jpeg";
@@ -197,6 +236,14 @@ const LandingPage = () => {
       
       {/* Content */}
       <div className="relative z-10">
+        {/* Live Viewer Counter */}
+        <div className="absolute top-4 right-4 flex items-center gap-2 bg-black/40 backdrop-blur-md border border-red-500/30 px-4 py-2 z-20">
+          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+          <span className="text-white font-mono text-sm">
+            <span className="text-green-400 font-bold">{activeViewers}</span> viewing now
+          </span>
+        </div>
+
         {/* Blood Drip Hero */}
         <header className="relative py-20 px-6 border-b-4 border-red-900">
           <div className="absolute inset-0 bg-gradient-to-b from-red-950/30 to-transparent" />
@@ -227,7 +274,7 @@ const LandingPage = () => {
             <button
               data-testid="login-button"
               onClick={login}
-              className="bg-red-900/60 backdrop-blur-md hover:bg-red-700/70 text-white font-mono uppercase tracking-widest px-10 py-5 text-lg border border-red-500/50 hover:border-red-400 transition-all shadow-[0_0_30px_rgba(139,0,0,0.4)] hover:shadow-[0_0_50px_rgba(255,0,0,0.6)]"
+              className="bg-red-900/60 backdrop-blur-md hover:bg-red-700/40 text-white font-mono uppercase tracking-widest px-10 py-5 text-lg border border-red-500/50 hover:border-red-400 transition-all duration-300 shadow-[0_0_30px_rgba(139,0,0,0.4)] hover:shadow-[0_0_50px_rgba(255,0,0,0.6)] hover:scale-105"
             >
               [SIGN_IN_WITH_GOOGLE]
             </button>
@@ -235,16 +282,16 @@ const LandingPage = () => {
 
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-6 mt-16 max-w-4xl mx-auto">
-            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center">
-              <p className="font-['Unbounded'] text-4xl font-black text-white">{globalStats.total_generations}</p>
+            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center hover:bg-black/30 hover:backdrop-blur-sm transition-all duration-300 cursor-default group">
+              <p className="font-['Unbounded'] text-4xl font-black text-white group-hover:text-red-400 transition-colors">{globalStats.total_generations}</p>
               <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest mt-2">[SEO_GENERATED]</p>
             </div>
-            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center">
-              <p className="font-['Unbounded'] text-4xl font-black text-white">{globalStats.total_users}</p>
+            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center hover:bg-black/30 hover:backdrop-blur-sm transition-all duration-300 cursor-default group">
+              <p className="font-['Unbounded'] text-4xl font-black text-white group-hover:text-red-400 transition-colors">{globalStats.total_users}</p>
               <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest mt-2">[PRODUCERS]</p>
             </div>
-            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center col-span-2 md:col-span-1">
-              <p className="font-['Unbounded'] text-4xl font-black text-red-500">58+</p>
+            <div className="bg-black/50 backdrop-blur-md border border-red-900/40 p-6 text-center col-span-2 md:col-span-1 hover:bg-black/30 hover:backdrop-blur-sm transition-all duration-300 cursor-default group">
+              <p className="font-['Unbounded'] text-4xl font-black text-red-500 group-hover:text-orange-400 transition-colors">58+</p>
               <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest mt-2">[GENRES]</p>
             </div>
           </div>
@@ -303,10 +350,10 @@ const LandingPage = () => {
 };
 
 const FeatureCard = ({ icon, title, description }) => (
-  <div className="bg-black/40 backdrop-blur-md border-t-4 border-t-red-700/80 border border-red-900/40 p-8 hover:border-red-600/60 hover:bg-black/50 transition-all">
-    <div className="text-red-500 mb-4">{icon}</div>
-    <h3 className="font-['Unbounded'] text-xl font-bold text-white uppercase mb-3">{title}</h3>
-    <p className="text-zinc-300 font-mono text-sm">{description}</p>
+  <div className="bg-black/40 backdrop-blur-md border-t-4 border-t-red-700/80 border border-red-900/40 p-8 hover:bg-black/20 hover:backdrop-blur-sm hover:border-red-500/60 transition-all duration-300 cursor-default group hover:scale-[1.02]">
+    <div className="text-red-500 mb-4 group-hover:text-orange-400 transition-colors">{icon}</div>
+    <h3 className="font-['Unbounded'] text-xl font-bold text-white uppercase mb-3 group-hover:text-red-400 transition-colors">{title}</h3>
+    <p className="text-zinc-300 font-mono text-sm group-hover:text-white transition-colors">{description}</p>
   </div>
 );
 
@@ -319,58 +366,73 @@ const Dashboard = () => {
   const [activeTab, setActiveTab] = useState('generator');
   const [isPlaying, setIsPlaying] = useState(false);
 
-  return (
-    <div className="min-h-screen bg-[#050505] text-white pb-28">
-      {/* Header */}
-      <header className="bg-[#050505]/90 backdrop-blur-xl border-b-2 border-red-900/60 sticky top-0 z-50 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="font-['Unbounded'] text-2xl font-black uppercase tracking-tighter text-white">
-              BIG T
-            </h1>
-            <span className="text-red-500 font-mono text-xs uppercase tracking-widest hidden sm:block">
-              [PRO_DASHBOARD]
-            </span>
-          </div>
+  const backgroundImage = "https://customer-assets.emergentagent.com/job_soundcloud-seo-tool/artifacts/r701prbg_4d5cdeca-5579-4d81-93a3-84033ca92a2d.jpeg";
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3 bg-black border border-zinc-800 px-4 py-2">
-              {currentUser?.picture ? (
-                <img src={currentUser.picture} alt="" className="w-8 h-8 rounded-full" />
-              ) : (
-                <User className="w-5 h-5 text-zinc-400" />
-              )}
-              <span className="text-zinc-300 font-mono text-sm hidden md:block">
-                {currentUser?.name || currentUser?.email}
+  return (
+    <div 
+      className="min-h-screen text-white pb-28 relative"
+      style={{
+        backgroundImage: `url(${backgroundImage})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed'
+      }}
+    >
+      {/* Dark overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black/70 z-0" />
+      
+      {/* Content */}
+      <div className="relative z-10">
+        {/* Header */}
+        <header className="bg-black/50 backdrop-blur-xl border-b-2 border-red-900/60 sticky top-0 z-50 px-6 py-4">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <h1 className="font-['Unbounded'] text-2xl font-black uppercase tracking-tighter text-white">
+                BIG T
+              </h1>
+              <span className="text-red-500 font-mono text-xs uppercase tracking-widest hidden sm:block">
+                [PRO_DASHBOARD]
               </span>
             </div>
-            <button
-              data-testid="logout-button"
-              onClick={logout}
-              className="bg-transparent hover:bg-red-900/20 text-red-500 p-2 border border-zinc-800 hover:border-red-500/50 transition-all"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </header>
 
-      {/* Tab Navigation */}
-      <nav className="border-b border-zinc-800 px-6">
-        <div className="max-w-7xl mx-auto flex gap-1">
-          {[
-            { id: 'generator', label: '[SEO_GENERATOR]', icon: <Wand2 className="w-4 h-4" /> },
-            { id: 'trending', label: '[TRENDING_TAGS]', icon: <TrendingUp className="w-4 h-4" /> },
-            { id: 'presets', label: '[MY_PRESETS]', icon: <Save className="w-4 h-4" /> },
-            { id: 'analytics', label: '[ANALYTICS]', icon: <BarChart3 className="w-4 h-4" /> },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              data-testid={`tab-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-3 font-mono text-xs uppercase tracking-widest transition-all border-b-2 ${
-                activeTab === tab.id 
-                  ? 'border-red-500 text-red-500 bg-red-500/5' 
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 bg-black/50 backdrop-blur-md border border-zinc-800 px-4 py-2">
+                {currentUser?.picture ? (
+                  <img src={currentUser.picture} alt="" className="w-8 h-8 rounded-full" />
+                ) : (
+                  <User className="w-5 h-5 text-zinc-400" />
+                )}
+                <span className="text-zinc-300 font-mono text-sm hidden md:block">
+                  {currentUser?.name || currentUser?.email}
+                </span>
+              </div>
+              <button
+                data-testid="logout-button"
+                onClick={logout}
+                className="bg-black/50 backdrop-blur-md hover:bg-red-900/30 text-red-500 p-2 border border-zinc-800 hover:border-red-500/50 transition-all"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Tab Navigation */}
+        <nav className="border-b border-zinc-800/50 px-6 bg-black/30 backdrop-blur-md">
+          <div className="max-w-7xl mx-auto flex gap-1">
+            {[
+              { id: 'generator', label: '[SEO_GENERATOR]', icon: <Wand2 className="w-4 h-4" /> },
+              { id: 'trending', label: '[TRENDING_TAGS]', icon: <TrendingUp className="w-4 h-4" /> },
+              { id: 'presets', label: '[MY_PRESETS]', icon: <Save className="w-4 h-4" /> },
+              { id: 'analytics', label: '[ANALYTICS]', icon: <BarChart3 className="w-4 h-4" /> },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                data-testid={`tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-3 font-mono text-xs uppercase tracking-widest transition-all border-b-2 ${
+                  activeTab === tab.id 
+                    ? 'border-red-500 text-red-500 bg-red-500/10' 
                   : 'border-transparent text-zinc-500 hover:text-zinc-300'
               }`}
             >
@@ -391,6 +453,7 @@ const Dashboard = () => {
 
       {/* SoundCloud Player */}
       <SoundCloudPlayer isPlaying={isPlaying} setIsPlaying={setIsPlaying} />
+      </div>
     </div>
   );
 };
@@ -531,14 +594,14 @@ const SEOGenerator = () => {
   return (
     <div className="grid lg:grid-cols-2 gap-8">
       {/* Input Panel */}
-      <div className="bg-black border-t-4 border-t-red-700 border border-red-900/40 p-8">
+      <div className="bg-black/40 backdrop-blur-md border-t-4 border-t-red-700 border border-red-900/40 p-8 hover:bg-black/30 transition-all duration-300">
         <div className="flex items-center gap-4 mb-6">
-          <div className="bg-red-900/20 p-3">
+          <div className="bg-red-900/30 backdrop-blur p-3">
             <Wand2 className="text-red-500 w-6 h-6" />
           </div>
           <div>
             <h2 className="font-['Unbounded'] text-xl font-bold uppercase">SEO Auto-Optimizer</h2>
-            <p className="text-zinc-500 font-mono text-xs uppercase tracking-widest">
+            <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest">
               [UPLOAD_TRACK_FOR_AUTO_ANALYSIS]
             </p>
           </div>
@@ -550,7 +613,7 @@ const SEOGenerator = () => {
             [UPLOAD_AUDIO_FILE]
           </label>
           <div 
-            className={`border-2 border-dashed ${uploadedFile ? 'border-red-600 bg-red-900/10' : 'border-zinc-700 hover:border-red-600/50'} p-6 text-center cursor-pointer transition-all`}
+            className={`border-2 border-dashed ${uploadedFile ? 'border-red-600 bg-red-900/20' : 'border-zinc-700 hover:border-red-600/50 hover:bg-black/20'} p-6 text-center cursor-pointer transition-all backdrop-blur-sm`}
             onClick={() => fileInputRef.current?.click()}
             data-testid="file-upload-zone"
           >
@@ -756,7 +819,7 @@ const SEOGenerator = () => {
             data-testid="generate-button"
             type="submit"
             disabled={isGenerating || isAnalyzing}
-            className="w-full bg-red-900 hover:bg-red-700 disabled:bg-zinc-800 text-white font-mono uppercase tracking-widest py-5 border border-red-500/50 hover:border-red-400 disabled:border-zinc-700 transition-all shadow-[0_0_10px_rgba(139,0,0,0.4)] hover:shadow-[0_0_20px_rgba(255,0,0,0.6)] disabled:shadow-none flex items-center justify-center gap-3"
+            className="w-full bg-red-900/70 backdrop-blur hover:bg-red-700/60 disabled:bg-zinc-800/50 text-white font-mono uppercase tracking-widest py-5 border border-red-500/50 hover:border-red-400 disabled:border-zinc-700 transition-all shadow-[0_0_10px_rgba(139,0,0,0.4)] hover:shadow-[0_0_20px_rgba(255,0,0,0.6)] disabled:shadow-none flex items-center justify-center gap-3"
           >
             {isGenerating ? (
               <>
@@ -771,14 +834,14 @@ const SEOGenerator = () => {
       </div>
 
       {/* Output Panel */}
-      <div className="bg-black border-t-4 border-t-red-700 border border-red-900/40 p-8">
+      <div className="bg-black/40 backdrop-blur-md border-t-4 border-t-red-700 border border-red-900/40 p-8 hover:bg-black/30 transition-all duration-300">
         <div className="flex items-center justify-between mb-6">
           <h2 className="font-['Unbounded'] text-xl font-bold uppercase">[OUTPUT_TERMINAL]</h2>
           {seoData && (
             <button
               data-testid="save-preset-button"
               onClick={() => setSaveModalOpen(true)}
-              className="flex items-center gap-2 bg-transparent hover:bg-zinc-900 text-zinc-300 font-mono text-xs uppercase tracking-widest px-4 py-2 border border-zinc-700 transition-all"
+              className="flex items-center gap-2 bg-black/40 backdrop-blur hover:bg-zinc-900/50 text-zinc-300 font-mono text-xs uppercase tracking-widest px-4 py-2 border border-zinc-700 transition-all"
             >
               <Save className="w-4 h-4" />
               [SAVE_PRESET]
@@ -787,13 +850,13 @@ const SEOGenerator = () => {
         </div>
 
         {!seoData && !isGenerating && (
-          <div className="h-64 flex items-center justify-center border border-dashed border-zinc-800">
+          <div className="h-64 flex items-center justify-center border border-dashed border-zinc-700/50 bg-black/20">
             <div className="text-center">
-              <Upload className="w-12 h-12 text-zinc-700 mx-auto mb-4" />
-              <p className="text-zinc-600 font-mono text-sm uppercase tracking-widest">
+              <Upload className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
+              <p className="text-zinc-500 font-mono text-sm uppercase tracking-widest">
                 [UPLOAD_TRACK_OR_ENTER_DETAILS]
               </p>
-              <p className="text-zinc-700 font-mono text-xs mt-2">
+              <p className="text-zinc-600 font-mono text-xs mt-2">
                 Auto-detect BPM & Key from your audio
               </p>
             </div>

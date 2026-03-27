@@ -1415,8 +1415,11 @@ async def track_visit(visit_data: VisitData, request: Request):
     if forwarded_for:
         client_ip = forwarded_for.split(",")[0].strip()
     
+    visitor_id = f"visitor_{uuid.uuid4().hex[:12]}"
+    
     visit_info = {
         "visit_id": f"visit_{uuid.uuid4().hex[:12]}",
+        "visitor_id": visitor_id,
         "page": visit_data.page,
         "referrer": visit_data.referrer or "Direct",
         "user_agent": visit_data.user_agent or request.headers.get("User-Agent", "Unknown"),
@@ -1428,10 +1431,56 @@ async def track_visit(visit_data: VisitData, request: Request):
     # Store visit in database
     await db.site_visits.insert_one(visit_info)
     
+    # Track active viewer
+    await db.active_viewers.update_one(
+        {"visitor_id": visitor_id},
+        {
+            "$set": {
+                "visitor_id": visitor_id,
+                "last_seen": datetime.now(timezone.utc),
+                "page": visit_data.page,
+                "ip": client_ip
+            }
+        },
+        upsert=True
+    )
+    
     # Send email notification (non-blocking)
     asyncio.create_task(send_visit_notification(visit_info))
     
-    return {"status": "tracked", "visit_id": visit_info["visit_id"]}
+    return {"status": "tracked", "visit_id": visit_info["visit_id"], "visitor_id": visitor_id}
+
+
+@api_router.post("/track/heartbeat")
+async def heartbeat(request: Request):
+    """Update visitor's last seen time to keep them in active count"""
+    body = await request.json()
+    visitor_id = body.get("visitor_id")
+    
+    if not visitor_id:
+        return {"status": "no_visitor_id"}
+    
+    await db.active_viewers.update_one(
+        {"visitor_id": visitor_id},
+        {"$set": {"last_seen": datetime.now(timezone.utc)}},
+        upsert=False
+    )
+    
+    return {"status": "alive"}
+
+
+@api_router.get("/track/active-viewers")
+async def get_active_viewers():
+    """Get count of active viewers (seen in last 60 seconds)"""
+    cutoff_time = datetime.now(timezone.utc) - timedelta(seconds=60)
+    
+    # Clean up old viewers
+    await db.active_viewers.delete_many({"last_seen": {"$lt": cutoff_time}})
+    
+    # Count active viewers
+    count = await db.active_viewers.count_documents({})
+    
+    return {"active_viewers": max(count, 1)}  # At least 1 (current viewer)
 
 
 # ========== HEALTH & ROOT ==========
